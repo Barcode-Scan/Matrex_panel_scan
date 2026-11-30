@@ -1333,7 +1333,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-11-26.1';
+const APP_VERSION='2026-11-30.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1414,25 +1414,42 @@ async function refreshAwayKey(){
 }
 async function pickReadServer(force){
   if(!cfg.url||!away||!away.url||!away.key){awayOn=false;return;}
-  if(!force&&Date.now()-awayCheckedAt<30000)return;
+  // away: look for the office again every 60 s (at the office every 30 s)
+  if(!force&&Date.now()-awayCheckedAt<(awayOn?60000:30000))return;
   awayCheckedAt=Date.now();
-  try{const r=await fetch(cfg.url+'/health',{cache:'no-store',signal:AbortSignal.timeout(2500)});if(r.ok){awayOn=false;return;}}catch(e){}
-  try{const r=await fetch(away.url+'/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});
-    if(r.ok){if(!awayOn){diag('away_on',away.url);if(Date.now()-awayToldAt>600000){awayToldAt=Date.now();showFlash('ok','Away from the office - view only');}}awayOn=true;return;}}catch(e){}
+  // 2026-11-30 (Jay: away works on other Wi-Fi, not on cellular): ask the office and the internet address at the
+  // same time, so a hanging office try no longer uses up the time a screen has to load on a mobile network
+  const t0=Date.now();let awayErr='';
+  const awayP=fetch(away.url+'/health',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+    .then(r=>{if(!r.ok)awayErr='HTTP '+r.status;return r.ok;},e=>{awayErr=((e&&e.name)||'')+' '+((e&&e.message)||'').slice(0,80);return false;});
+  let office=false;
+  try{const r=await fetch(cfg.url+'/health',{cache:'no-store',signal:AbortSignal.timeout(2500)});office=r.ok;}catch(e){}
+  if(office){awayOn=false;return;}
+  if(await awayP){if(!awayOn){diag('away_on',away.url+' in '+(Date.now()-t0)+' ms');if(Date.now()-awayToldAt>600000){awayToldAt=Date.now();showFlash('ok','Away from the office - view only');}}awayOn=true;return;}
+  diag('away_fail','neither address answered after '+(Date.now()-t0)+' ms - internet: '+awayErr);
   awayOn=false;
 }
 // fetch for the view screens: office address, or the internet one when away.
 async function readFetch(path,opts){
   await pickReadServer();
-  const go=()=>{
+  const go=fresh=>{
     const o=Object.assign({},opts||{});
-    if(o.signal&&o.signal.aborted)o.signal=AbortSignal.timeout(8000); // a retry after a timed-out try
+    // away (often a mobile network): the request gets its own full time, not what is left after picking the server
+    if(awayOn&&o.signal)o.signal=AbortSignal.timeout(15000);
+    else if(o.signal&&(fresh||o.signal.aborted))o.signal=AbortSignal.timeout(8000); // a retry after a timed-out try
     if(awayOn)o.headers=Object.assign({},o.headers||{},{'X-Device-Id':deviceId,'X-Device-Key':away.key});
     return fetch((awayOn?away.url:cfg.url)+path,o);
   };
-  let r;
+  let r;const t0=Date.now();
   try{r=await go();}
-  catch(e){if(away&&away.key&&!awayOn){await pickReadServer(true);if(awayOn)r=await go();else throw e;}else throw e;}
+  catch(e){
+    if(away&&away.key&&!awayOn){await pickReadServer(true);if(awayOn)r=await go(true);else throw e;}
+    else if(awayOn){ // weak mobile signal: one more try before showing an error
+      diag('away_fail',String(path).split('?')[0]+' after '+(Date.now()-t0)+' ms: '+((e&&e.name)||'')+' '+((e&&e.message)||'').slice(0,80));
+      r=await go(true);
+    }
+    else throw e;
+  }
   if(awayOn&&r.status===401)throw new Error('Away access needs refreshing - open the app once on the office Wi-Fi.');
   return r;
 }
