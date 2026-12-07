@@ -969,6 +969,8 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
     <!-- Recent scans, Assign Skid, Manual Entry and Download CSV live on the
          Recent Scans screen now (Jay, 2026-11-12) - this opens it. -->
+    <!-- a QR / barcode too damaged to scan: read the words on the label (Jay 2026-12-07) -->
+    <button class="btn btn-outline" id="bLabelReadMain" type="button" style="margin-bottom:10px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Damaged label? Read it</button>
     <div class="btn-row" style="margin-top:0">
     <button class="btn btn-outline" id="bReportProblem" type="button" onclick="reportProblem()">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -1366,7 +1368,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-07.3';
+const APP_VERSION='2026-12-07.4';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -3812,6 +3814,7 @@ function openLabelRead(mode){
   modal('mLabelRead',true);
 }
 $('bLabelRead').onclick=()=>openLabelRead('scan');
+$('bLabelReadMain').onclick=()=>openLabelRead('scan');
 $('bDirLabelRead').onclick=()=>openLabelRead('dir');
 $('lrClose').onclick=()=>modal('mLabelRead',false);
 $('lrPhoto').onclick=()=>{$('lrFile').value='';$('lrFile').click();};
