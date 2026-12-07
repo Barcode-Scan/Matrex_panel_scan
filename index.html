@@ -1141,6 +1141,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
         <div class="f-hint" id="urlMixedWarn" style="display:none;color:var(--amber-700);margin-bottom:14px">⚠ This app loads over HTTPS, so browsers block plain <code>http://</code> requests to your receiver (even on your local WiFi). Ask IT for an <code>https://</code> receiver URL, or scans will only save to the phone.</div>
         <div class="fg"><label class="fg-label" for="setDev">Device name</label><input class="fg-input" id="setDev" autocapitalize="characters" placeholder="e.g. PHONE-DARPIT"></div>
         <div class="fg"><label class="fg-label" for="setStage">Production stage (optional)</label><select class="fg-input" id="setStage"><option value="">No stage — single scan (classic)</option></select></div>
+        <div class="f-hint" id="stageLockNote" style="display:none;margin-bottom:10px;font-weight:600">Locked by the office - an Admin changes it on the dashboard (Passwords tab).</div>
         <div class="f-hint" style="margin-bottom:14px">Set this if this phone scans one specific station (Cutting, Bending, Assembly...). The same tag can then be scanned again at each stage without counting as a duplicate. Leave blank for normal one-scan-per-part use. Stages are set up by an admin.</div>
         <div class="fg"><label class="fg-label" for="setFilePrefix">CSV file name</label><input class="fg-input" id="setFilePrefix" autocapitalize="characters" placeholder="e.g. Matrex_Scans"></div>
         <div class="f-hint" style="margin-bottom:14px">Saved as &lt;name&gt;_YYYY-MM-DD.csv — the date is always added automatically.</div>
@@ -1340,7 +1341,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-07.1';
+const APP_VERSION='2026-12-07.2';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1479,19 +1480,35 @@ async function phonePwOk(kind,v,builtIn){
   return(lsGet(LS_PW)||{})[kind]?'offline':(v===builtIn?'ok':'bad');
 }
 function phonePwMsg(res,wrong){return res==='offline'?'Cannot check the password - the server cannot be reached. Connect to the office Wi-Fi and try again.':res==='many'?'Too many tries - wait a few minutes.':wrong;}
+// STAGE LOCK (Jay 2026-12-07: "this stay final"): a stage an Admin picked on the dashboard is
+// kept on this phone - Settings shows it but cannot change it - until it is unlocked there.
+const LS_STAGE_LOCK='mx_stage_lock';
+function stageLock(){const l=lsGet(LS_STAGE_LOCK);return l&&typeof l==='object'&&'stage' in l?l:null;}
+function applyStageLockUi(){
+  const sel=$('setStage'),note=$('stageLockNote'),l=stageLock();if(!sel)return;
+  sel.disabled=!!l;if(l)sel.value=l.stage==null?'':String(l.stage);if(note)note.style.display=l?'':'none';
+}
+// returns true when the phone had to move to the locked stage
+function applyStageLock(s){
+  if(!s||s.stage_number===undefined){lsSet(LS_STAGE_LOCK,null);applyStageLockUi();return false;}
+  lsSet(LS_STAGE_LOCK,{stage:s.stage_number});applyStageLockUi();
+  if((cfg.stageNumber==null?null:cfg.stageNumber)===s.stage_number)return false;
+  cfg.stageNumber=s.stage_number;
+  const setType=()=>{const st=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);cfg.stageType=st?st.stage_type:null;};
+  setType();lsSet(LS.cfg,cfg);
+  if(cfg.stageNumber!=null&&!stageOptionsCache.some(x=>x.stage_number===cfg.stageNumber))loadStageOptions().then(()=>{setType();lsSet(LS.cfg,cfg);refreshStagePill();}).catch(()=>{});
+  try{refreshStagePill();}catch(e){}
+  return true;
+}
 // settings an Admin sent this phone: applied once (settings_at), then the server is told
 function phoneFromServer(j){
   if(!j)return;
   if(j.pw)lsSet(LS_PW,j.pw);
-  if(!j.settings||!j.settings_at||j.settings_at===lsGet(LS_SET_AT))return;
+  const moved=applyStageLock(j.settings);
+  if(!j.settings||!j.settings_at||j.settings_at===lsGet(LS_SET_AT)){if(moved){showFlash('ok','Stage set by the office');registerDevice();}return;}
   const s=j.settings;
   if(s.device_name)cfg.dev=s.device_name;
   if(s.file_prefix)cfg.filePrefix=s.file_prefix;
-  const setType=()=>{const st=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);cfg.stageType=st?st.stage_type:null;};
-  if(s.stage_number!==undefined){
-    cfg.stageNumber=s.stage_number;setType();
-    if(cfg.stageNumber!=null&&!stageOptionsCache.some(x=>x.stage_number===cfg.stageNumber))loadStageOptions().then(()=>{setType();lsSet(LS.cfg,cfg);refreshStagePill();}).catch(()=>{});
-  }
   if(s.sound!==undefined)lsSet(LS.muteAudio,!s.sound);
   if(s.dark!==undefined){lsSet(LS.darkMode,!!s.dark);applyDarkMode(!!s.dark);}
   lsSet(LS.cfg,cfg);lsSet(LS_SET_AT,j.settings_at);
@@ -1502,7 +1519,7 @@ function phoneFromServer(j){
 function registerDevice(url){
   const target=url||cfg.url;
   if(!target)return Promise.resolve('UNKNOWN');
-  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION,settings_applied:lsGet(LS_SET_AT)||undefined})})
+  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION,settings_applied:lsGet(LS_SET_AT)||undefined,stage_number:cfg.stageNumber==null?null:cfg.stageNumber})})
     .then(r=>r.json()).then(j=>{deviceStatus=j.status||'UNKNOWN';if(deviceStatus==='APPROVED'&&target===cfg.url)refreshAwayKey();if(target===cfg.url)phoneFromServer(j);return deviceStatus;})
     .catch(()=>{deviceStatus='UNKNOWN';return deviceStatus;});
 }
@@ -1543,6 +1560,7 @@ async function loadStageOptions(){
     }else sel.innerHTML=classicOpt+(prevValue?`<option value="${prevValue}">Stage ${prevValue} (offline — name unavailable)</option>`:'');
   }
   sel.value=prevValue;
+  applyStageLockUi();
   refreshStagePill();
 }
 // Shows/hides the Stage pill on the main scan screen (right next to the
@@ -2927,7 +2945,7 @@ $('bSaveSet').onclick=async()=>{
   const u=$('setUrl').value.trim().replace(/\/+$/,'');
   if(u&&!validUrl(u)){showFlash('bad','Receiver URL must start with http:// or https://');return;}
   const prefix=$('setFilePrefix').value.trim().replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'_');
-  const stageVal=$('setStage').value;
+  const lk=stageLock(),stageVal=lk?(lk.stage==null?'':String(lk.stage)):$('setStage').value; // a locked stage stays
   cfg.url=u;cfg.dev=$('setDev').value.trim()||'MATREX-PHONE';cfg.filePrefix=prefix||'Matrex_Scans';cfg.stageNumber=stageVal?parseInt(stageVal,10):null;const st=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);cfg.stageType=st?st.stage_type:null;lsSet(LS.cfg,cfg);show('scrScan');refreshSettings();refreshStagePill();
   if(cfg.url&&scans.length)scheduleAutoUpload(); // flush anything already queued instead of waiting for the next scan
   if(u){const st=await registerDevice();showFlash(st==='APPROVED'?'ok':'bad','Settings saved — device '+st.toLowerCase());}
