@@ -1340,7 +1340,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-01.1';
+const APP_VERSION='2026-12-07.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1460,11 +1460,50 @@ async function readFetch(path,opts){
   if(awayOn&&r.status===401)throw new Error('Away access needs refreshing - open the app once on the office Wi-Fi.');
   return r;
 }
+// PASSWORDS TAB ON THE DASHBOARD (Jay 2026-12-07). An Admin can set this phone's sign-in
+// and Settings passwords (for every phone or just this one) and send it new settings.
+// The server checks a typed password (it only keeps a hash); nothing set there = the
+// password built into the app, as before. With no server the built-in password still
+// works, unless the server said an Admin set one for this phone.
+const LS_PW='mx_pw_custom',LS_SET_AT='mx_settings_at';
+let unlockBusy=false;
+async function phonePwOk(kind,v,builtIn){
+  if(cfg.url){
+    try{
+      const r=await fetch(cfg.url+'/devices/check-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,kind,password:v}),signal:AbortSignal.timeout(5000)});
+      if(r.status===429)return'many';
+      const j=r.ok?await r.json():null;
+      if(j&&typeof j.custom==='boolean'){const c=lsGet(LS_PW)||{};c[kind]=j.custom;lsSet(LS_PW,c);return(j.custom?j.match:v===builtIn)?'ok':'bad';}
+    }catch(e){}
+  }
+  return(lsGet(LS_PW)||{})[kind]?'offline':(v===builtIn?'ok':'bad');
+}
+function phonePwMsg(res,wrong){return res==='offline'?'Cannot check the password - the server cannot be reached. Connect to the office Wi-Fi and try again.':res==='many'?'Too many tries - wait a few minutes.':wrong;}
+// settings an Admin sent this phone: applied once (settings_at), then the server is told
+function phoneFromServer(j){
+  if(!j)return;
+  if(j.pw)lsSet(LS_PW,j.pw);
+  if(!j.settings||!j.settings_at||j.settings_at===lsGet(LS_SET_AT))return;
+  const s=j.settings;
+  if(s.device_name)cfg.dev=s.device_name;
+  if(s.file_prefix)cfg.filePrefix=s.file_prefix;
+  const setType=()=>{const st=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);cfg.stageType=st?st.stage_type:null;};
+  if(s.stage_number!==undefined){
+    cfg.stageNumber=s.stage_number;setType();
+    if(cfg.stageNumber!=null&&!stageOptionsCache.some(x=>x.stage_number===cfg.stageNumber))loadStageOptions().then(()=>{setType();lsSet(LS.cfg,cfg);refreshStagePill();}).catch(()=>{});
+  }
+  if(s.sound!==undefined)lsSet(LS.muteAudio,!s.sound);
+  if(s.dark!==undefined){lsSet(LS.darkMode,!!s.dark);applyDarkMode(!!s.dark);}
+  lsSet(LS.cfg,cfg);lsSet(LS_SET_AT,j.settings_at);
+  try{refreshSettings();refreshStagePill();}catch(e){}
+  showFlash('ok','Settings updated by the office');
+  registerDevice(); // tells the server they are taken (and the new name)
+}
 function registerDevice(url){
   const target=url||cfg.url;
   if(!target)return Promise.resolve('UNKNOWN');
-  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION})})
-    .then(r=>r.json()).then(j=>{deviceStatus=j.status||'UNKNOWN';if(deviceStatus==='APPROVED'&&target===cfg.url)refreshAwayKey();return deviceStatus;})
+  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION,settings_applied:lsGet(LS_SET_AT)||undefined})})
+    .then(r=>r.json()).then(j=>{deviceStatus=j.status||'UNKNOWN';if(deviceStatus==='APPROVED'&&target===cfg.url)refreshAwayKey();if(target===cfg.url)phoneFromServer(j);return deviceStatus;})
     .catch(()=>{deviceStatus='UNKNOWN';return deviceStatus;});
 }
 // ── MULTI-STAGE SCANNING — a phone's stage is a local setting (same as
@@ -2867,12 +2906,13 @@ $('setSoundOn').addEventListener('change',e=>{lsSet(LS.muteAudio,!e.target.check
 function applyDarkMode(on){document.documentElement.classList.toggle('dark',!!on);}
 applyDarkMode(lsGet(LS.darkMode)); // restore on every boot, before the user ever opens Settings
 $('setDarkMode').addEventListener('change',e=>{lsSet(LS.darkMode,e.target.checked);applyDarkMode(e.target.checked);});
-function trySettingsAuth(){
+async function trySettingsAuth(){
   const v=$('setAuthPw').value.trim();
-  if(v===SETTINGS_PASSWORD){
+  if(unlockBusy)return;unlockBusy=true;const res=await phonePwOk('settings',v,SETTINGS_PASSWORD);unlockBusy=false;
+  if(res==='ok'){
     modal('mSettingsAuth',false);openSettingsScreen();
   }else{
-    $('setAuthErr').classList.add('on');$('setAuthPw').value='';$('setAuthPw').focus();
+    $('setAuthErr').textContent=phonePwMsg(res,'Incorrect password.');$('setAuthErr').classList.add('on');$('setAuthPw').value='';$('setAuthPw').focus();
     setTimeout(()=>{$('setAuthErr').classList.remove('on');},3000);
   }
 }
@@ -4796,16 +4836,17 @@ $('bBackDelivery').onclick=()=>{
 $('pwEye').onclick=()=>{const i=$('pwInput');i.type=i.type==='password'?'text':'password';};
 $('pwBtn').onclick=tryUnlock;
 $('pwInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tryUnlock();}});
-function tryUnlock(){
+async function tryUnlock(){
   const v=$('pwInput').value.trim()
     .replace(/[\u00A0\uFEFF\u200B]/g,'')
     .replace(/＠/g,'@');
-  if(v===PASSWORD){
+  if(unlockBusy)return;unlockBusy=true;const res=await phonePwOk('app',v,PASSWORD);unlockBusy=false;
+  if(res==='ok'){
     lsSet(LS.login,{exp:Date.now()+LOGIN_TTL_MS});$('pwErr').classList.remove('on');$('pwInput').classList.remove('err');
     enterScanScreen();
   }else{
     $('pwInput').classList.add('err');
-    $('pwErr').textContent='Incorrect password. Tap the eye icon to check what you typed.';
+    $('pwErr').textContent=phonePwMsg(res,'Incorrect password. Tap the eye icon to check what you typed.');
     $('pwErr').classList.add('on');$('pwInput').value='';$('pwInput').focus();
     setTimeout(()=>{$('pwInput').classList.remove('err');$('pwErr').classList.remove('on');},3000);
   }
@@ -4969,6 +5010,9 @@ diag('app_start',APP_VERSION+' · '+(navigator.onLine?'online':'offline')+' · '
 setTimeout(flushDiag,2000);
 if('serviceWorker' in navigator && isSecure())navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(cfg.url){registerDevice();reconcileUnverified();}
+// picks up passwords / settings an Admin changed when the app comes back to the front (at most every 2 min)
+let lastCheckIn=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg.url&&Date.now()-lastCheckIn>120000){lastCheckIn=Date.now();registerDevice();}});
 </script>
 </body>
 </html>
