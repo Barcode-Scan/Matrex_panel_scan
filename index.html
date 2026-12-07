@@ -97,6 +97,16 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .btn-sign:active{background:var(--blue-700);transform:scale(.98);box-shadow:0 4px 12px rgba(0,113,227,.28)}
 .err-box{background:var(--red-50);border:1.5px solid var(--red-300);border-radius:var(--r);padding:12px 14px;font-size:15px;color:var(--red-600);font-weight:500;display:none;margin-top:12px;line-height:1.5}
 .err-box.on{display:block}
+/* damaged label suggestions (2026-12-07) */
+.lr-card{border:1.5px solid var(--gray-200);border-radius:var(--r);padding:12px 14px;margin-top:12px;background:var(--white)}
+.lr-card.sure{border-color:var(--green-300)}
+.lr-tag{font-size:24px;font-weight:700;color:var(--gray-900);letter-spacing:.3px}
+.lr-line{font-size:15px;color:var(--gray-700);margin-top:3px;line-height:1.35}
+.lr-pill{display:inline-block;border-radius:var(--pill);padding:3px 10px;font-size:13px;font-weight:600;margin-bottom:6px}
+.lr-pill.ok{background:var(--green-50);color:var(--green-700)}
+.lr-pill.check{background:var(--amber-50);color:var(--amber-700)}
+.lr-msg{font-size:15px;color:var(--gray-700);margin-top:14px;line-height:1.4}
+.lr-card .btn{margin-top:10px}
 .lock-foot{font-size:12px;color:var(--gray-300);text-align:center;margin-top:32px}
 
 /* TOPBAR */
@@ -1013,6 +1023,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
         Manual Entry
       </button>
     </div>
+    <button class="btn btn-outline mt12" id="bLabelRead" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Damaged label? Read it</button>
     <button class="btn btn-solid mt12" id="bDone" type="button">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
@@ -1070,6 +1081,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       <button class="btn btn-outline" id="bDirManual" type="button">Manual Entry</button>
       <button class="btn btn-outline" id="bDirUndo" type="button" disabled>Undo Last Scan</button>
     </div>
+    <button class="btn btn-outline mt12" id="bDirLabelRead" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Damaged label? Read it</button>
   </div>
 </div>
 
@@ -1232,6 +1244,19 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
 <div class="mbg" id="mDirManual"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.5" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div><div class="m-title">Manual Entry</div><div class="m-desc">Barcode unreadable? Type the 10-character code from the label.</div><div class="fg"><label class="fg-label" for="dirManualInput">Code</label><input class="fg-input" id="dirManualInput" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="10" style="font-size:22px;letter-spacing:2px;text-align:center;text-transform:uppercase" placeholder="e.g. Y4GPRARMUK"></div><div class="err-box" id="dirManualErr">Enter the 10-character code.</div><div class="mbtns"><button class="m-ok" id="dirManualOk" type="button">Submit</button><button class="m-cancel" id="dirManualCancel" type="button">Cancel</button></div></div></div>
 
+<!-- DAMAGED LABEL (Jay 2026-12-07): the words on the label are read and the part still to scan is suggested; nothing is scanned until the operator taps Scan this part -->
+<div class="mbg" id="mLabelRead"><div class="msheet"><div class="mhandle"></div>
+  <div class="m-title">Damaged label</div>
+  <div class="m-desc">Take a photo of the whole label. The words on it are matched to the parts still to scan. Check the part, then tap Scan this part.</div>
+  <button class="btn btn-solid" id="lrPhoto" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Take photo of label</button>
+  <input type="file" id="lrFile" accept="image/*" capture="environment" style="display:none">
+  <div class="fg" style="margin-top:14px"><label class="fg-label" for="lrText">Or type what you can read - tag, size, sheet name</label>
+    <input class="fg-input" id="lrText" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. P-4 38 X 762"></div>
+  <button class="btn btn-outline" id="lrFind" type="button">Find the part</button>
+  <div id="lrOut" role="status" aria-live="polite"></div>
+  <div class="mbtns"><button class="m-cancel" id="lrClose" type="button">Close</button></div>
+</div></div>
+
 <div class="mbg" id="mBatchFilter"><div class="msheet">
   <div class="mhandle"></div>
   <div class="m-title">Filter Batches</div>
@@ -1341,7 +1366,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-07.2';
+const APP_VERSION='2026-12-07.3';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2641,7 +2666,7 @@ async function probeServer(){
   nextProbe();
 }
 const unverifiedCount=()=>scans.filter(s=>s.matchStatus==='UNVERIFIED').length;
-async function handleScan(uniqueId){
+async function handleScan(uniqueId,method){
   // Local guard against re-adding the identical ID twice in today's list
   // — only matters when we can't ask the server (phone-only mode or
   // offline); once online, the server's own MATCHED_ALREADY is the
@@ -2651,6 +2676,7 @@ async function handleScan(uniqueId){
   }
 
   const part=blankPart(uniqueId);
+  if(method)part.method=method; // LABEL = picked from a damaged label's suggestion
 
   if(!cfg.url){
     part.flag='UNVERIFIED';part.matchStatus='UNVERIFIED';
@@ -2663,7 +2689,7 @@ async function handleScan(uniqueId){
 
   const tMatch=Date.now();
   try{
-    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:cfg.machine||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
+    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:cfg.machine||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'?'LABEL':undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
     if(res.status===403){
       const j=await res.json().catch(()=>({}));
       deviceStatus=j.status||'UNKNOWN';
@@ -3775,6 +3801,79 @@ function submitDirManual(){
 $('dirManualOk').onclick=submitDirManual;
 $('dirManualInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitDirManual();}});
 $('dirManualCancel').onclick=()=>modal('mDirManual',false);
+
+// ── DAMAGED LABEL (Jay 2026-12-07: "read the complete label and try matching ... with the leftover scanned part and
+// show it in suggestion and ask user to manually complete the scan") ── the server reads the photo (Windows OCR) and
+// matches every printed field; it only suggests when the tag + sheet name or size agree, and shows two parts when
+// two fit. The scan itself goes through the normal path (machine check, stage, offline rules) after the tap.
+let lrMode='scan';
+function openLabelRead(mode){
+  lrMode=mode;$('lrText').value='';$('lrOut').innerHTML='';
+  modal('mLabelRead',true);
+}
+$('bLabelRead').onclick=()=>openLabelRead('scan');
+$('bDirLabelRead').onclick=()=>openLabelRead('dir');
+$('lrClose').onclick=()=>modal('mLabelRead',false);
+$('lrPhoto').onclick=()=>{$('lrFile').value='';$('lrFile').click();};
+$('lrFile').onchange=async()=>{
+  const f=$('lrFile').files&&$('lrFile').files[0];if(!f)return;
+  lrBusy('Reading the label…');
+  try{lrAsk({image:await lrShrink(f)});}catch(e){lrMsg('The photo could not be opened - take it again.');}
+};
+$('lrFind').onclick=()=>{const t=$('lrText').value.trim();if(!t){lrMsg('Type the tag and the size or sheet name.');return;}lrBusy('Looking…');lrAsk({text:t});};
+$('lrText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('lrFind').click();}});
+const lrMsg=m=>{$('lrOut').innerHTML='<div class="lr-msg">'+esc(m)+'</div>';};
+const lrBusy=m=>{$('lrOut').innerHTML='<div class="lr-msg">'+esc(m)+'</div>';};
+// a phone photo -> a JPEG no wider than 1800 px (small enough to send fast, sharp enough to read)
+function lrShrink(file){
+  return new Promise((ok,bad)=>{
+    const u=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      const k=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('image'));};
+    img.src=u;
+  });
+}
+let lrLast=[];
+async function lrAsk(body){
+  if(!cfg.url||!navigator.onLine||serverDown){lrMsg('Reading a label needs the server. Try again when the phone is back online.');return;}
+  let j;
+  try{
+    const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
+      body:JSON.stringify(Object.assign({device_id:deviceId,device:cfg.dev,batch:lrMode==='dir'?dirBatch:undefined,stage_number:lrMode==='scan'&&cfg.stageNumber!=null?cfg.stageNumber:undefined},body))});
+    j=await r.json().catch(()=>({}));
+    if(!r.ok){lrMsg(j.error||('The server said '+r.status+' - try again.'));return;}
+  }catch(e){lrMsg('No answer from the server - try again.');return;}
+  lrLast=j.suggestions||[];
+  if(j.status==='NO_TEXT'){lrMsg('No words could be read. Hold the phone closer, keep the label flat and in good light, and take it again.');return;}
+  if(j.status==='NONE'){lrMsg('No part matches what was read. The tag and the size or sheet name must be readable - take a closer photo or type them.');return;}
+  if(j.status==='ALREADY'){const s=lrLast[0];lrMsg((s?s.tag+' ('+s.size+') ':'This part ')+'is already scanned'+(lrMode==='scan'&&cfg.stageNumber!=null?' at this stage':'')+' - every copy of it is done.');return;}
+  const two=lrLast.length>1;
+  $('lrOut').innerHTML=(two?'<div class="lr-msg"><b>More than one part fits.</b> Check the size and sheet name on the label and pick the right one.</div>':'')
+    +lrLast.map((s,i)=>{
+      const nice={tag:'tag',sheet_name:'sheet name',size:'size',part_type:'part type',colour:'finish',qty:'qty',project:'project',floor:'floor',sheet_no:'sheet No.'};
+      const miss=(s.missed||[]).filter(f=>nice[f]).map(f=>nice[f]);
+      return '<div class="lr-card'+(s.sure?' sure':'')+'">'
+        +'<span class="lr-pill '+(s.sure?'ok':'check')+'">'+(s.sure?'Matches the label':'Check the label')+'</span>'
+        +'<div class="lr-tag">'+esc(s.tag)+'</div>'
+        +'<div class="lr-line">'+esc([s.size,s.part_type,s.colour].filter(Boolean).join(' · '))+'</div>'
+        +'<div class="lr-line">Sheet '+esc(s.sheet_name||'-')+(s.sheet_no?' · No. '+esc(s.sheet_no):'')+'</div>'
+        +'<div class="lr-line">'+esc([s.project,s.floor,s.qty].filter(Boolean).join(' · '))+' · batch '+esc(s.batch||'')+'</div>'
+        +'<div class="lr-line">'+s.left+' of '+s.copies+' '+(s.copies===1?'copy':'copies')+' still to scan'+(miss.length?' · not read: '+esc(miss.join(', ')):'')+'</div>'
+        +'<button class="btn btn-solid" type="button" data-lr="'+i+'">Scan this part</button></div>';
+    }).join('');
+  $('lrOut').querySelectorAll('[data-lr]').forEach(b=>b.onclick=()=>lrPick(lrLast[+b.dataset.lr]));
+}
+async function lrPick(s){
+  if(!s)return;
+  modal('mLabelRead',false);
+  if(lrMode==='dir'){directedScan(s.unique_id,false,'LABEL');return;}
+  if(isMachineRequiredStage()&&!cfg.machine){beep('err');nudgeMachineSelection('Select your machine before scanning — required');return;}
+  await handleScan(s.unique_id,'LABEL');
+}
 
 // ── DIRECTED SCAN OFFLINE QUEUE — flush ──────────────────────
 // Fires on reconnect and opportunistically after every online scan/screen
