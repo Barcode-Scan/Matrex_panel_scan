@@ -107,6 +107,22 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .lr-pill.check{background:var(--amber-50);color:var(--amber-700)}
 .lr-msg{font-size:15px;color:var(--gray-700);margin-top:14px;line-height:1.4}
 .lr-card .btn{margin-top:10px}
+/* Complete: one batch at a time (2026-12-07) */
+.cb-box{background:var(--white);border-radius:var(--r);padding:12px 14px;margin:10px 0;box-shadow:var(--shadow-sm)}
+.cb-head{display:flex;align-items:center;gap:8px}
+.cb-l{font-size:12px;font-weight:700;color:var(--gray-500);letter-spacing:.6px}
+.cb-name{font-size:18px;font-weight:700;color:var(--gray-900);flex:1;min-width:0;overflow-wrap:anywhere}
+.cb-chg{flex:none;border:none;background:var(--blue-50);color:var(--blue-600);border-radius:var(--pill);padding:10px 16px;font-size:15px;font-weight:600;min-height:44px}
+.cb-prog{font-size:15px;font-weight:600;color:var(--gray-700);margin-top:4px}
+.cb-prog b{color:var(--blue-600)}
+.cb-list{max-height:45vh;overflow-y:auto;margin-top:6px}
+.cb-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--gray-200)}
+.cb-row .w{flex:1;min-width:0}
+.cb-row .t{font-size:17px;font-weight:700;color:var(--gray-900);overflow-wrap:anywhere}
+.cb-row .m{font-size:14px;color:var(--gray-700);margin-top:2px}
+#cbDmgOk:disabled{opacity:.4;box-shadow:none}
+.cb-dmg{flex:none;border:1.5px solid var(--amber-700);color:var(--amber-700);background:var(--amber-50);border-radius:var(--pill);padding:8px 12px;font-size:14px;font-weight:600;min-height:44px}
+.cb-all{font-size:16px;font-weight:600;color:var(--green-700);background:var(--green-50);border-radius:12px;padding:12px;margin-top:8px}
 .lock-foot{font-size:12px;color:var(--gray-300);text-align:center;margin-top:32px}
 
 /* TOPBAR */
@@ -940,6 +956,14 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
     <!-- Bending: tap DWG, then scan any label of a batch to open its drawing (2026-11-11). -->
     <div class="dwg-row" id="dwgRow" style="display:none"><button type="button" class="dwg-btn" id="bDwg" onclick="toggleDwgMode()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg><span id="bDwgText">DWG</span></button><button type="button" class="dwg-btn" id="bNextQ" onclick="openNextQueue()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    <!-- Complete: one batch at a time (Jay 2026-12-07) - pick the batch, its parts not scanned yet are listed here;
+         a part whose label is damaged is marked by hand from this list, with a photo of the label -->
+    <div class="cb-box" id="cbBox" style="display:none">
+      <div class="cb-head"><span class="cb-l">BATCH</span><span class="cb-name" id="cbName">None picked</span><button type="button" class="cb-chg" id="cbChange" style="display:none">Change</button></div>
+      <div class="cb-prog" id="cbProg"></div>
+      <button type="button" class="btn btn-solid" id="cbPick" style="margin-top:8px">Select the batch to scan</button>
+      <div class="cb-list" id="cbList" role="list"></div>
+    </div>
     <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12). -->
     <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="openNextQueue()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
 
@@ -1259,6 +1283,26 @@ textarea.ps-line{resize:vertical;min-height:44px}
   <div class="mbtns"><button class="m-cancel" id="lrClose" type="button">Close</button></div>
 </div></div>
 
+<!-- Complete: pick the batch to scan (Jay 2026-12-07) -->
+<div class="mbg" id="mCbPick"><div class="msheet"><div class="mhandle"></div>
+  <div class="m-title">Select the batch to scan</div>
+  <div class="m-desc">Pick from the Complete queue, or type part of the batch name.</div>
+  <div class="fg"><label class="fg-label" for="cbSearch">Batch name</label><input class="fg-input" id="cbSearch" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. WO-26-492"></div>
+  <div id="cbPickMsg" class="lr-msg" role="status"></div>
+  <div id="cbPickList"></div>
+  <div class="mbtns"><button class="m-cancel" id="cbPickClose" type="button">Close</button></div>
+</div></div>
+<!-- Complete: a damaged label marked scanned by hand - only with a photo of the label (Jay 2026-12-07) -->
+<div class="mbg" id="mCbDmg"><div class="msheet"><div class="mhandle"></div>
+  <div class="m-title">Label damaged</div>
+  <div class="m-desc" id="cbDmgDesc"></div>
+  <button class="btn btn-outline" id="cbDmgPhoto" type="button">Take photo of the damaged label</button>
+  <input type="file" id="cbDmgFile" accept="image/*" capture="environment" style="display:none">
+  <img id="cbDmgPrev" alt="Photo of the damaged label" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:10px;background:var(--gray-100)">
+  <div class="err-box" id="cbDmgErr" role="alert"></div>
+  <div id="cbDmgOther"></div>
+  <div class="mbtns"><button class="m-ok" id="cbDmgOk" type="button" disabled>Mark scanned</button><button class="m-cancel" id="cbDmgCancel" type="button">Cancel</button></div>
+</div></div>
 <div class="mbg" id="mBatchFilter"><div class="msheet">
   <div class="mhandle"></div>
   <div class="m-title">Filter Batches</div>
@@ -1368,7 +1412,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-07.4';
+const APP_VERSION='2026-12-07.5';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1752,7 +1796,7 @@ function isCompleteStage(){
   return!!(s&&s.stage_type!=='cutting'&&/^complete/i.test(String(s.stage_name||'').trim()));
 }
 function refreshSkidRow(){
-  refreshDwgRow();refreshCompleteRest();
+  refreshDwgRow();refreshCompleteRest();try{cbRefresh();}catch(e){}
   const row=$('skidRow');if(!row)return;
   const on=isCompleteStage();
   row.style.display=on?'':'none';
@@ -1853,6 +1897,7 @@ async function lookupDrawings(uid){
 let restInfo=null;
 function refreshCompleteRest(){
   const b=$('bCompleteRest');if(!b)return;
+  if(isCompleteStage()){b.style.display='none';restInfo=null;return;} // one batch at a time (Jay 2026-12-07): no marking the rest
   let s=null;
   try{
     if(isCompleteStage())for(let i=scans.length-1;i>=0;i--){const x=scans[i];if(x.stageNumber===cfg.stageNumber&&x.batch&&x.batchTotal&&(x.matchStatus==='MATCHED_NEW'||x.matchStatus==='MATCHED_ALREADY')){s=x;break;}}
@@ -2567,6 +2612,12 @@ async function handleRaw(raw,method){
   if(raw.length!==ID_LEN){
     beep('err');showFlash('bad','Not a Matrex code — barcode ignored.');logDecodeReject(raw);return;
   }
+  // Complete, one batch at a time (Jay 2026-12-07): pick the batch first; offline, a label not in it is stopped here
+  if(isCompleteStage()){
+    const c=cbState();
+    if(!c){beep('err');showFlash('bad','Select the batch to scan first - button under the camera');return;}
+    if((!navigator.onLine||serverDown)&&cbParts&&cbParts.length&&!cbParts.some(p=>p.unique_id===raw)){beep('err');showFlash('bad','Not in batch '+c.batch+' - not recorded');return;}
+  }
   await handleScan(raw);
 }
 
@@ -2678,7 +2729,8 @@ async function handleScan(uniqueId,method){
   }
 
   const part=blankPart(uniqueId);
-  if(method)part.method=method; // LABEL = picked from a damaged label's suggestion
+  if(method)part.method=method; // LABEL = picked from a damaged label's suggestion, DAMAGED = marked by hand with a photo
+  if(isCompleteStage()&&cbState())part.onlyBatch=cbState().batch;
 
   if(!cfg.url){
     part.flag='UNVERIFIED';part.matchStatus='UNVERIFIED';
@@ -2691,7 +2743,7 @@ async function handleScan(uniqueId,method){
 
   const tMatch=Date.now();
   try{
-    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:cfg.machine||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'?'LABEL':undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
+    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:cfg.machine||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'||part.method==='DAMAGED'?part.method:undefined,only_batch:part.onlyBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
     if(res.status===403){
       const j=await res.json().catch(()=>({}));
       deviceStatus=j.status||'UNKNOWN';
@@ -2700,7 +2752,9 @@ async function handleScan(uniqueId,method){
     }
     if(!res.ok)throw new Error('HTTP '+res.status);
     const data=await res.json();
+    if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.');return;}
     applyMatch(part,data);
+    if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY')cbMarkDone(uniqueId);
     const ms=Date.now()-tMatch;if(ms>1500)diag('match_slow',uniqueId+' answered in '+ms+' ms');
   }catch(e){
     diag(e&&e.name==='TimeoutError'?'match_timeout':'match_error',uniqueId+' after '+(Date.now()-tMatch)+' ms: '+(e&&(e.name+' '+e.message)));
@@ -3245,7 +3299,7 @@ $('mDupAdd').onclick=()=>{modal('mDup',false);if(pendingDup){pendingDup.flag='DU
 $('mDupSkip').onclick=()=>{modal('mDup',false);pendingDup=null;showFlash('bad','Duplicate skipped');};
 
 // ── MANUAL ENTRY ───────────────────────────────────────────
-$('bManual').onclick=()=>{['manName','manProj','manFloor','manType','manSize','manQty','manCol'].forEach(id=>$(id).value='');$('manName').classList.remove('err');$('manNameErr').style.display='none';modal('mManual',true);$('manName').focus();};
+$('bManual').onclick=()=>{if(isCompleteStage()){beep('err');showFlash('bad','At Complete a damaged label is marked from the batch list under the camera');return;}['manName','manProj','manFloor','manType','manSize','manQty','manCol'].forEach(id=>$(id).value='');$('manName').classList.remove('err');$('manNameErr').style.display='none';modal('mManual',true);$('manName').focus();};
 $('manName').addEventListener('input',()=>{$('manName').classList.remove('err');$('manNameErr').style.display='none';});
 $('manCopy').onclick=()=>{
   const b=$('manCopy');
@@ -3808,9 +3862,9 @@ $('dirManualCancel').onclick=()=>modal('mDirManual',false);
 // show it in suggestion and ask user to manually complete the scan") ── the server reads the photo (Windows OCR) and
 // matches every printed field; it only suggests when the tag + sheet name or size agree, and shows two parts when
 // two fit. The scan itself goes through the normal path (machine check, stage, offline rules) after the tap.
-let lrMode='scan';
+let lrMode='scan',lrPhotoData=null;
 function openLabelRead(mode){
-  lrMode=mode;$('lrText').value='';$('lrOut').innerHTML='';
+  lrMode=mode;lrPhotoData=null;$('lrText').value='';$('lrOut').innerHTML='';
   modal('mLabelRead',true);
 }
 $('bLabelRead').onclick=()=>openLabelRead('scan');
@@ -3821,7 +3875,7 @@ $('lrPhoto').onclick=()=>{$('lrFile').value='';$('lrFile').click();};
 $('lrFile').onchange=async()=>{
   const f=$('lrFile').files&&$('lrFile').files[0];if(!f)return;
   lrBusy('Reading the label…');
-  try{lrAsk({image:await lrShrink(f)});}catch(e){lrMsg('The photo could not be opened - take it again.');}
+  try{lrPhotoData=await lrShrink(f);lrAsk({image:lrPhotoData});}catch(e){lrMsg('The photo could not be opened - take it again.');}
 };
 $('lrFind').onclick=()=>{const t=$('lrText').value.trim();if(!t){lrMsg('Type the tag and the size or sheet name.');return;}lrBusy('Looking…');lrAsk({text:t});};
 $('lrText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('lrFind').click();}});
@@ -3846,7 +3900,7 @@ async function lrAsk(body){
   let j;
   try{
     const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
-      body:JSON.stringify(Object.assign({device_id:deviceId,device:cfg.dev,batch:lrMode==='dir'?dirBatch:undefined,stage_number:lrMode==='scan'&&cfg.stageNumber!=null?cfg.stageNumber:undefined},body))});
+      body:JSON.stringify(Object.assign({device_id:deviceId,device:cfg.dev,batch:lrMode==='dir'?dirBatch:(isCompleteStage()&&cbState()?cbState().batch:undefined),stage_number:lrMode==='scan'&&cfg.stageNumber!=null?cfg.stageNumber:undefined},body))});
     j=await r.json().catch(()=>({}));
     if(!r.ok){lrMsg(j.error||('The server said '+r.status+' - try again.'));return;}
   }catch(e){lrMsg('No answer from the server - try again.');return;}
@@ -3870,9 +3924,132 @@ async function lrAsk(body){
     }).join('');
   $('lrOut').querySelectorAll('[data-lr]').forEach(b=>b.onclick=()=>lrPick(lrLast[+b.dataset.lr]));
 }
+// ── COMPLETE: ONE BATCH AT A TIME (Jay 2026-12-07: "first let user select the batch he wants to scan and then as he
+// scans the parts show him the unscanned part list under the camera ... if any label is damaged and not possible to
+// scan then only allow user to manually mark it scanned and ask user to take picture and upload on the system server")
+// - at Complete nothing is scanned until a batch is picked; a label of another batch is told, not recorded;
+// - the parts of the batch not scanned here yet are listed under the camera and go as they are scanned;
+// - a damaged label is marked from that list only, with its photo (saved on the server, read to check it is that part).
+const LS_CB='mx_cbatch',LS_CB_PARTS='mx_cbatch_parts';
+let cbParts=null,cbReloadT=null;
+function cbState(){const c=lsGet(LS_CB);return c&&c.batch&&c.stage===cfg.stageNumber?c:null;}
+function cbRefresh(){
+  const box=$('cbBox');if(!box)return;
+  let on=false;try{on=isCompleteStage();}catch(e){}
+  box.style.display=on?'':'none';
+  if(!on)return;
+  const c=cbState();
+  if(c&&!cbParts){const cached=lsGet(LS_CB_PARTS);if(cached&&cached.batch===c.batch)cbParts=cached.parts;cbLoad(c.batch,true);}
+  cbRender();
+}
+function cbRender(){
+  const c=cbState(),list=$('cbList');if(!list)return;
+  $('cbName').textContent=c?c.batch:'None picked';
+  $('cbChange').style.display=c?'':'none';$('cbPick').style.display=c?'none':'';
+  if(!c){$('cbProg').textContent='Pick the batch before scanning.';list.innerHTML='';return;}
+  if(!cbParts){$('cbProg').textContent='Loading the parts…';list.innerHTML='';return;}
+  const left=cbParts.filter(p=>!p.done),done=cbParts.length-left.length;
+  $('cbProg').innerHTML='<b>'+done+'</b> of '+cbParts.length+' scanned · '+left.length+' left';
+  if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned - the batch is ready for its packing slip.</div>';return;}
+  list.innerHTML=left.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
+    +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
+    +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('');
+  list.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const p=cbParts.find(x=>x.unique_id===b.dataset.u);if(p)cbDamaged(p,null);});
+}
+async function cbLoad(batch,quiet){
+  if(!cfg.url||!navigator.onLine||serverDown){if(!quiet)showFlash('bad','Picking a batch needs the server - it is not reachable right now');return false;}
+  try{
+    const r=await fetch(cfg.url+'/parts/stage-batch',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),
+      body:JSON.stringify({device_id:deviceId,stage_number:cfg.stageNumber,batch})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){if(!quiet){beep('err');showFlash('bad',j.error||'Could not load the batch');}return false;}
+    const c=cbState();if(c&&c.batch!==j.batch&&quiet)return false; // the operator moved on meanwhile
+    cbParts=j.parts;lsSet(LS_CB_PARTS,{batch:j.batch,parts:j.parts});cbRender();return true;
+  }catch(e){if(!quiet){beep('err');showFlash('bad','Could not reach the server - try again');}return false;}
+}
+async function cbSelect(batch){
+  const prev=lsGet(LS_CB);lsSet(LS_CB,{batch,stage:cfg.stageNumber});cbParts=null;cbRender();
+  if(!(await cbLoad(batch,false))){lsSet(LS_CB,prev);cbParts=null;const ca=lsGet(LS_CB_PARTS);if(prev&&ca&&ca.batch===prev.batch)cbParts=ca.parts;cbRender();return;}
+  modal('mCbPick',false);
+  if(cfg.cskid&&cfg.cskid.batch!==batch)setSkid(null); // its skids come from the server with the first scan
+  beep('ok');showFlash('ok','Scanning '+batch);
+}
+// a scan was recorded: the part leaves the list now, the list is checked with the server a moment later
+function cbMarkDone(uid){
+  if(!cbParts)return;const p=cbParts.find(x=>x.unique_id===uid);if(p&&!p.done){p.done=true;const c=cbState();if(c)lsSet(LS_CB_PARTS,{batch:c.batch,parts:cbParts});cbRender();}
+  clearTimeout(cbReloadT);cbReloadT=setTimeout(()=>{const c=cbState();if(c)cbLoad(c.batch,true);},2500);
+}
+// the picker: the Complete queue first, or what is typed
+function cbPickItem(b,meta){return '<button type="button" class="nq-item" data-b="'+esc(b)+'"><div class="nq-top"><span style="flex:1;min-width:0;overflow-wrap:anywhere">'+esc(b)+'</span><span class="nq-go" aria-hidden="true">&rsaquo;</span></div><div class="nq-meta">'+meta+'</div></button>';}
+function cbBindPick(){$('cbPickList').querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>cbSelect(x.dataset.b));}
+async function cbOpenPick(){
+  $('cbSearch').value='';$('cbPickList').innerHTML='';$('cbPickMsg').textContent='Loading the Complete queue…';
+  modal('mCbPick',true);
+  if(!cfg.url||!navigator.onLine||serverDown){$('cbPickMsg').textContent='Picking a batch needs the server - it is not reachable right now.';return;}
+  try{
+    const r=await fetch(cfg.url+'/stage-queue/'+encodeURIComponent(cfg.stageNumber)+'?device_id='+encodeURIComponent(deviceId),{signal:AbortSignal.timeout(8000)});
+    const j=await r.json().catch(()=>({}));
+    if($('cbSearch').value.trim())return;
+    if(!r.ok){$('cbPickMsg').textContent=j.error||'Could not load the queue - type the batch name.';return;}
+    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Complete queue - top = next:':'Nothing in the Complete queue - type the batch name.';
+    $('cbPickList').innerHTML=(j.queue||[]).map(v=>cbPickItem(v.batch,'<b>'+v.left+'</b> of '+v.total+' parts left'+(v.job_name?' · '+esc(v.job_name):''))).join('');cbBindPick();
+  }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
+}
+let cbSearchT=null;
+$('cbSearch').addEventListener('input',()=>{clearTimeout(cbSearchT);cbSearchT=setTimeout(async()=>{
+  const q=$('cbSearch').value.trim();if(q.length<2){$('cbPickMsg').textContent='Type at least 2 letters.';$('cbPickList').innerHTML='';return;}
+  try{
+    const r=await fetch(cfg.url+'/parts/stage-batches',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({device_id:deviceId,stage_number:cfg.stageNumber,q})});
+    const j=await r.json().catch(()=>({}));if($('cbSearch').value.trim()!==q)return;
+    const list=j.batches||[];
+    $('cbPickMsg').textContent=list.length?'':'No batch with "'+q+'" in its name.';
+    $('cbPickList').innerHTML=list.map(v=>cbPickItem(v.batch,'<b>'+(v.total-v.done)+'</b> of '+v.total+' parts left here')).join('');cbBindPick();
+  }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
+},350);});
+$('cbPick').onclick=cbOpenPick;$('cbChange').onclick=cbOpenPick;$('cbPickClose').onclick=()=>modal('mCbPick',false);
+// a damaged label: a photo of it first, then the part is marked scanned
+let cbDmgPart=null,cbDmgPhoto=null;
+function cbDamaged(p,photo){
+  if(!cfg.url||!navigator.onLine||serverDown){beep('err');showFlash('bad','Marking a damaged label needs the server - the photo is saved there');return;}
+  cbDmgPart=p;cbDmgPhoto=photo||null;
+  $('cbDmgDesc').textContent='Mark '+(p.tag||p.unique_id)+(p.size?' ('+p.size+')':'')+' scanned by hand. Only when its label is damaged and will not scan. Take a photo of the damaged label - it is saved on the server.';
+  $('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
+  $('cbDmgPrev').style.display=cbDmgPhoto?'block':'none';if(cbDmgPhoto)$('cbDmgPrev').src=cbDmgPhoto;
+  $('cbDmgOk').disabled=!cbDmgPhoto;$('cbDmgOk').textContent='Mark scanned';
+  modal('mCbDmg',true);
+}
+$('cbDmgPhoto').onclick=()=>{$('cbDmgFile').value='';$('cbDmgFile').click();};
+$('cbDmgFile').onchange=async()=>{
+  const f=$('cbDmgFile').files&&$('cbDmgFile').files[0];if(!f)return;
+  try{cbDmgPhoto=await lrShrink(f);$('cbDmgPrev').src=cbDmgPhoto;$('cbDmgPrev').style.display='block';$('cbDmgOk').disabled=false;$('cbDmgErr').classList.remove('on');}
+  catch(e){$('cbDmgErr').textContent='The photo could not be opened - take it again.';$('cbDmgErr').classList.add('on');}
+};
+$('cbDmgCancel').onclick=()=>modal('mCbDmg',false);
+async function cbDmgSend(p,anyway){
+  const c=cbState(),btn=$('cbDmgOk');if(!c||!p||!cbDmgPhoto)return;
+  btn.disabled=true;btn.textContent='Saving the photo…';$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
+  try{
+    const r=await fetch(cfg.url+'/parts/damaged-label',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
+      body:JSON.stringify({device_id:deviceId,device:cfg.dev,stage_number:cfg.stageNumber,batch:c.batch,unique_id:p.unique_id,photo:cbDmgPhoto,anyway:!!anyway})});
+    const j=await r.json().catch(()=>({}));
+    if(j.status==='OTHER_PART'&&j.other){
+      $('cbDmgErr').textContent=j.error+' Check the label.';$('cbDmgErr').classList.add('on');
+      $('cbDmgOther').innerHTML='<button class="btn btn-solid" type="button" id="cbDmgOtherBtn" style="margin-top:10px">Mark '+esc(j.other.tag)+' ('+esc(j.other.size)+') instead</button>';
+      $('cbDmgOtherBtn').onclick=()=>{const o=cbParts&&cbParts.find(x=>x.unique_id===j.other.unique_id);if(o&&o.done){$('cbDmgErr').textContent=j.other.tag+' is already scanned.';return;}cbDmgPart=o||j.other;cbDmgSend(cbDmgPart,true);};
+      btn.disabled=false;btn.textContent='Mark scanned';return;
+    }
+    if(!r.ok||!j.ok){$('cbDmgErr').textContent=j.error||('The server said '+r.status+' - try again.');$('cbDmgErr').classList.add('on');btn.disabled=false;btn.textContent='Mark scanned';return;}
+    modal('mCbDmg',false);
+    await handleScan(p.unique_id,'DAMAGED');
+  }catch(e){$('cbDmgErr').textContent='No answer from the server - nothing was marked. Try again.';$('cbDmgErr').classList.add('on');btn.disabled=false;btn.textContent='Mark scanned';}
+}
+$('cbDmgOk').onclick=()=>cbDmgSend(cbDmgPart,false);
+try{cbRefresh();}catch(e){} // refreshSkidRow can run before this part of the script is reached
 async function lrPick(s){
   if(!s)return;
   modal('mLabelRead',false);
+  // Complete: the photo goes on the server with the part (damaged-label mark)
+  if(lrMode==='scan'&&isCompleteStage()&&cbState()){cbDamaged(s,lrPhotoData);return;}
   if(lrMode==='dir'){directedScan(s.unique_id,false,'LABEL');return;}
   if(isMachineRequiredStage()&&!cfg.machine){beep('err');nudgeMachineSelection('Select your machine before scanning — required');return;}
   await handleScan(s.unique_id,'LABEL');
