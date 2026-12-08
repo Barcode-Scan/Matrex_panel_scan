@@ -1175,7 +1175,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <div class="s-card">
       <div class="s-card-body">
         <p>Leave blank to work phone-only. Add the server URL when IT is ready. The CSV uploads automatically once a day (midnight), or any time with the Upload button.</p>
-        <div class="fg"><label class="fg-label" for="setUrl">Receiver URL</label><input class="fg-input" id="setUrl" inputmode="url" autocapitalize="off" placeholder="https://your-receiver-url"></div>
+        <div class="fg"><label class="fg-label" for="setUrl">Receiver URL</label><input class="fg-input" id="setUrl" inputmode="url" autocapitalize="off" placeholder="https://scan.matrexwindow.com"></div>
         <div class="f-hint" id="urlMixedWarn" style="display:none;color:var(--amber-700);margin-bottom:14px">⚠ This app loads over HTTPS, so browsers block plain <code>http://</code> requests to your receiver (even on your local WiFi). Ask IT for an <code>https://</code> receiver URL, or scans will only save to the phone.</div>
         <div class="fg"><label class="fg-label" for="setDev">Device name</label><input class="fg-input" id="setDev" autocapitalize="characters" placeholder="e.g. PHONE-DARPIT"></div>
         <div class="fg"><label class="fg-label" for="setStage">Production stage (optional)</label><select class="fg-input" id="setStage"><option value="">No stage — single scan (classic)</option></select></div>
@@ -1412,7 +1412,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-07.5';
+const APP_VERSION='2026-12-08.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4044,6 +4044,17 @@ async function cbDmgSend(p,anyway){
   }catch(e){$('cbDmgErr').textContent='No answer from the server - nothing was marked. Try again.';$('cbDmgErr').classList.add('on');btn.disabled=false;btn.textContent='Mark scanned';}
 }
 $('cbDmgOk').onclick=()=>cbDmgSend(cbDmgPart,false);
+// One address everywhere (Jay 2026-12-08): a phone still set to the server's IP moves to https://scan.matrexwindow.com
+// (in the shop the same server, with a trusted certificate) - only after that address answers, so nothing breaks.
+const MX_MAIN='https://scan.matrexwindow.com';
+async function mxMoveToMain(){
+  if(!cfg.url||!/^https?:\/\/192\.168\.20\.15(:(443|8765))?\/?$/i.test(String(cfg.url).trim()))return;
+  try{
+    const r=await fetch(MX_MAIN+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)return;
+    const old=cfg.url;cfg.url=MX_MAIN;lsSet(LS.cfg,cfg);const i=$('setUrl');if(i&&i.value.trim()===old)i.value=MX_MAIN;
+  }catch(e){}
+}
+setTimeout(()=>{mxMoveToMain();},1500);window.addEventListener('online',()=>{mxMoveToMain();});
 try{cbRefresh();}catch(e){} // refreshSkidRow can run before this part of the script is reached
 async function lrPick(s){
   if(!s)return;
