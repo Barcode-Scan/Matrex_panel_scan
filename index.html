@@ -121,7 +121,9 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .cb-row .t{font-size:17px;font-weight:700;color:var(--gray-900);overflow-wrap:anywhere}
 .cb-row .m{font-size:14px;color:var(--gray-700);margin-top:2px}
 #cbDmgOk:disabled{opacity:.4;box-shadow:none}
-.cb-dmg{flex:none;border:1.5px solid var(--amber-700);color:var(--amber-700);background:var(--amber-50);border-radius:var(--pill);padding:8px 12px;font-size:14px;font-weight:600;min-height:44px}
+.cb-dmg{flex:none;border:1px solid var(--amber-700);color:var(--amber-700);background:var(--amber-50);border-radius:var(--pill);padding:4px 10px;font-size:12px;font-weight:600;min-height:32px}
+.cb-row.done .t{color:var(--gray-500)}
+.cb-ok{flex:none;font-size:12px;font-weight:700;color:var(--green-700);background:var(--green-50);border-radius:var(--pill);padding:4px 10px}
 .cb-all{font-size:16px;font-weight:600;color:var(--green-700);background:var(--green-50);border-radius:12px;padding:12px;margin-top:8px}
 .lock-foot{font-size:12px;color:var(--gray-300);text-align:center;margin-top:32px}
 
@@ -1411,7 +1413,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-08.2';
+const APP_VERSION='2026-12-08.3';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -3948,10 +3950,13 @@ function cbRender(){
   if(!cbParts){$('cbProg').textContent='Loading the parts…';list.innerHTML='';return;}
   const left=cbParts.filter(p=>!p.done),done=cbParts.length-left.length;
   $('cbProg').innerHTML='<b>'+done+'</b> of '+cbParts.length+' scanned · '+left.length+' left';
-  if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned - the batch is ready for its packing slip.</div>';return;}
+  const doneRows=cbParts.filter(p=>p.done).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
+    +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
+    +'<span class="cb-ok">&#10003; Scanned</span></div>').join(''); // scanned ones too, under the ones left (Jay 2026-12-08)
+  if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned - the batch is ready for its packing slip.</div>'+doneRows;return;}
   list.innerHTML=left.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
-    +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('');
+    +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('')+doneRows;
   list.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const p=cbParts.find(x=>x.unique_id===b.dataset.u);if(p)cbDamaged(p,null);});
 }
 async function cbLoad(batch,quiet){
