@@ -959,13 +959,12 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <!-- Complete: one batch at a time (Jay 2026-12-07) - pick the batch, its parts not scanned yet are listed here;
          a part whose label is damaged is marked by hand from this list, with a photo of the label -->
     <div class="cb-box" id="cbBox" style="display:none">
-      <div class="cb-head"><span class="cb-l">BATCH</span><span class="cb-name" id="cbName">None picked</span><button type="button" class="cb-chg" id="cbChange" style="display:none">Change</button></div>
+      <div class="cb-head"><span class="cb-l">BATCH</span><span class="cb-name" id="cbName">None picked</span></div>
       <div class="cb-prog" id="cbProg"></div>
-      <button type="button" class="btn btn-solid" id="cbPick" style="margin-top:8px">Select the batch to scan</button>
       <div class="cb-list" id="cbList" role="list"></div>
     </div>
-    <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12). -->
-    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="openNextQueue()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12); tapping a batch picks it to scan (Jay 2026-12-08: "use the Next in queue button") -->
+    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="cbOpenPick()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
 
     <!-- Complete stage only: which skid the next scanned panels go on. -->
     <div class="skid-row" id="skidRow" style="display:none">
@@ -1285,8 +1284,8 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
 <!-- Complete: pick the batch to scan (Jay 2026-12-07) -->
 <div class="mbg" id="mCbPick"><div class="msheet"><div class="mhandle"></div>
-  <div class="m-title">Select the batch to scan</div>
-  <div class="m-desc">Pick from the Complete queue, or type part of the batch name.</div>
+  <div class="m-title">Next in queue</div>
+  <div class="m-desc">Tap the batch to scan it. Not in the list? Type part of its name.</div>
   <div class="fg"><label class="fg-label" for="cbSearch">Batch name</label><input class="fg-input" id="cbSearch" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. WO-26-492"></div>
   <div id="cbPickMsg" class="lr-msg" role="status"></div>
   <div id="cbPickList"></div>
@@ -1412,7 +1411,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-08.1';
+const APP_VERSION='2026-12-08.2';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2615,7 +2614,7 @@ async function handleRaw(raw,method){
   // Complete, one batch at a time (Jay 2026-12-07): pick the batch first; offline, a label not in it is stopped here
   if(isCompleteStage()){
     const c=cbState();
-    if(!c){beep('err');showFlash('bad','Select the batch to scan first - button under the camera');return;}
+    if(!c){beep('err');showFlash('bad','Pick the batch first - tap Next in queue');return;}
     if((!navigator.onLine||serverDown)&&cbParts&&cbParts.length&&!cbParts.some(p=>p.unique_id===raw)){beep('err');showFlash('bad','Not in batch '+c.batch+' - not recorded');return;}
   }
   await handleScan(raw);
@@ -3945,8 +3944,7 @@ function cbRefresh(){
 function cbRender(){
   const c=cbState(),list=$('cbList');if(!list)return;
   $('cbName').textContent=c?c.batch:'None picked';
-  $('cbChange').style.display=c?'':'none';$('cbPick').style.display=c?'none':'';
-  if(!c){$('cbProg').textContent='Pick the batch before scanning.';list.innerHTML='';return;}
+  if(!c){$('cbProg').textContent='Tap Next in queue to pick the batch.';list.innerHTML='';return;}
   if(!cbParts){$('cbProg').textContent='Loading the parts…';list.innerHTML='';return;}
   const left=cbParts.filter(p=>!p.done),done=cbParts.length-left.length;
   $('cbProg').innerHTML='<b>'+done+'</b> of '+cbParts.length+' scanned · '+left.length+' left';
@@ -4006,7 +4004,7 @@ $('cbSearch').addEventListener('input',()=>{clearTimeout(cbSearchT);cbSearchT=se
     $('cbPickList').innerHTML=list.map(v=>cbPickItem(v.batch,'<b>'+(v.total-v.done)+'</b> of '+v.total+' parts left here')).join('');cbBindPick();
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 },350);});
-$('cbPick').onclick=cbOpenPick;$('cbChange').onclick=cbOpenPick;$('cbPickClose').onclick=()=>modal('mCbPick',false);
+$('cbPickClose').onclick=()=>modal('mCbPick',false);
 // a damaged label: a photo of it first, then the part is marked scanned
 let cbDmgPart=null,cbDmgPhoto=null;
 function cbDamaged(p,photo){
