@@ -1413,7 +1413,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-08.3';
+const APP_VERSION='2026-12-08.4';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2461,6 +2461,7 @@ async function startScanner(){
 }
 
 async function runWithDevice(deviceId){
+  stopNativeDetect();
   if(controls){try{controls.stop();}catch(e){}controls=null;}
   setCamMsg('Starting camera…');
   setEngine('Starting…','');
@@ -2504,17 +2505,12 @@ async function runWithDevice(deviceId){
       :{facingMode:'environment',width:{ideal:idealW},height:{ideal:idealH},frameRate:{ideal:idealFps}};
     controls=await codeReader.decodeFromConstraints({video:videoConstraints},previewElem,(result,error)=>{
       if(result){
-        if(!resultInAimBox(result,previewElem))return; // detected, but outside the visible scan frame — same as nothing found
-        const raw=shouldAcceptScan(result.getText(),Date.now());
-        if(!raw)return;
-        noteScanActivity();
-        setEngine('Got scan! Resuming…','ready');
-        setTimeout(()=>setEngine('Scanning…','scanning'),700);
-        scanMode==='DIRECTED'?handleDirectedRaw(raw):handleRaw(raw,'SCAN');
-      }
-      // NotFoundException fires every frame with no barcode visible —
-      // that's normal continuous-scan behavior, not an error to surface.
+        if(!resultInAimBox(result,previewElem))return; // detected, but outside the visible scan frame - same as nothing found
+        onDecoded(result.getText());
+      }else if(error)rescueSeen(error);
+      // NotFoundException fires every frame with no barcode visible - normal, not counted.
     });
+    startNativeDetect(previewElem);
     $('camStatus').classList.add('gone');
     setEngine('Scanning…','scanning');
     // Camera just came on for a fresh scan session - on a Bending phone,
@@ -2539,7 +2535,78 @@ async function runWithDevice(deviceId){
   }
 }
 
+// a code read (by ZXing or the phone's own reader) -> the usual checks and scan
+function onDecoded(text){
+  const raw=shouldAcceptScan(text,Date.now());
+  if(!raw)return;
+  noteScanActivity();rescueFails=[];
+  setEngine('Got scan! Resuming…','ready');
+  setTimeout(()=>setEngine('Scanning…','scanning'),700);
+  scanMode==='DIRECTED'?handleDirectedRaw(raw):handleRaw(raw,'SCAN');
+}
+// -- THE PHONE'S OWN READER (Jay 2026-12-08: damaged codes) - Android Chrome has Google's barcode reader built in,
+// better than ZXing with bent, dirty or partly damaged codes. It looks at the same camera picture 4 times a second
+// next to ZXing; whichever reads the label first wins. Phones without it (iPhone) keep ZXing only.
+let nativeT=null,nativeDet=null,nativeBusy=false;
+async function startNativeDetect(video){
+  stopNativeDetect();
+  try{
+    if(!('BarcodeDetector' in window))return;
+    const have=await BarcodeDetector.getSupportedFormats(),want=['qr_code','pdf417'].filter(x=>have.includes(x));
+    if(!want.length)return;
+    nativeDet=new BarcodeDetector({formats:want});
+  }catch(e){return;}
+  nativeT=setInterval(async()=>{
+    if(nativeBusy||!controls||document.hidden||video.readyState<2)return;
+    nativeBusy=true;
+    try{
+      for(const c of await nativeDet.detect(video)){
+        const pts=(c.cornerPoints||[]).map(p=>({x:p.x,y:p.y}));
+        if(!c.rawValue||!resultInAimBox({getResultPoints:()=>pts},video))continue;
+        onDecoded(c.rawValue);break;
+      }
+    }catch(e){}finally{nativeBusy=false;}
+  },250);
+}
+function stopNativeDetect(){if(nativeT){clearInterval(nativeT);nativeT=null;}}
+// -- AUTO READ OF A DAMAGED LABEL (Jay 2026-12-08: "auto if it's not scanning") - ZXing finds a code in the picture
+// but cannot decode it (checksum / format errors). After 4 of those in 3 s with nothing read, the camera picture goes
+// to the server, which reads the 10-letter code printed on the label: when one part has it, it goes through the
+// normal scan path (same checks, sound and history). Else the words on the label are matched as for "Damaged label?
+// Read it" and the operator confirms. At most one try every 8 s.
+let rescueFails=[],rescueBusy=false,rescueLast=0;
+function rescueSeen(error){
+  let k='';try{k=(error.getKind?error.getKind():error.constructor&&error.constructor.kind)||'';}catch(e){}
+  if(k!=='ChecksumException'&&k!=='FormatException')return;
+  const now=Date.now();rescueFails=rescueFails.filter(t=>now-t<3000);rescueFails.push(now);
+  if(rescueFails.length>=4&&!rescueBusy&&now-rescueLast>8000&&now-lastScanTime>3000)autoRescue();
+}
+async function autoRescue(){
+  const v=$('cam');
+  if(!v||v.readyState<2||!v.videoWidth||!cfg.url||!navigator.onLine||serverDown)return;
+  if(hoMode||dwgMode||document.body.classList.contains('dlv-scan')||document.querySelector('.mbg.on'))return;
+  if(isMachineRequiredStage()&&!cfg.machine)return;
+  if(isCompleteStage()&&!cbState())return;
+  rescueBusy=true;rescueLast=Date.now();rescueFails=[];
+  const dir=scanMode==='DIRECTED';
+  try{
+    const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+    const img=c.toDataURL('image/jpeg',0.9);
+    setEngine('Hard to read - reading the printed code\u2026','');
+    const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
+      body:JSON.stringify({device_id:deviceId,device:cfg.dev,auto:true,image:img,batch:dir?dirBatch:(isCompleteStage()&&cbState()?cbState().batch:undefined),stage_number:!dir&&cfg.stageNumber!=null?cfg.stageNumber:undefined})});
+    const j=await r.json().catch(()=>({}));
+    setEngine('Scanning\u2026','scanning');
+    if(!r.ok||document.querySelector('.mbg.on'))return;
+    if(j.code){const raw=shouldAcceptScan(j.code.unique_id,Date.now());if(!raw)return;noteScanActivity();dir?handleDirectedRaw(raw):handleRaw(raw,'SCAN');return;}
+    if(j.status==='MATCH'&&j.suggestions&&j.suggestions.length){openLabelRead(dir?'dir':'scan');lrPhotoData=img;lrShow(j);return;}
+    showFlash('bad','Label hard to read - hold it flat and a little closer, or tap Damaged label? Read it');
+  }catch(e){setEngine('Scanning\u2026','scanning');}
+  finally{rescueBusy=false;}
+}
+
 function stopScanner(){
+  stopNativeDetect();
   if(controls){try{controls.stop();}catch(e){}controls=null;}
   if(wakeLock){try{wakeLock.release();}catch(e){}wakeLock=null;}
   stopIdleWakeWatch();
@@ -3905,6 +3972,9 @@ async function lrAsk(body){
     j=await r.json().catch(()=>({}));
     if(!r.ok){lrMsg(j.error||('The server said '+r.status+' - try again.'));return;}
   }catch(e){lrMsg('No answer from the server - try again.');return;}
+  lrShow(j);
+}
+function lrShow(j){
   lrLast=j.suggestions||[];
   if(j.status==='NO_TEXT'){lrMsg('No words could be read. Hold the phone closer, keep the label flat and in good light, and take it again.');return;}
   if(j.status==='NONE'){lrMsg('No part matches what was read. The tag and the size or sheet name must be readable - take a closer photo or type them.');return;}
