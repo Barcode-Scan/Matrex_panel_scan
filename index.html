@@ -957,7 +957,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <div class="mach-quickrow" id="machQuickRow" style="display:none"></div>
 
     <!-- Bending: tap DWG, then scan any label of a batch to open its drawing (2026-11-11). -->
-    <div class="dwg-row" id="dwgRow" style="display:none"><button type="button" class="dwg-btn" id="bDwg" onclick="toggleDwgMode()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg><span id="bDwgText">DWG</span></button><button type="button" class="dwg-btn" id="bNextQ" onclick="openNextQueue()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    <div class="dwg-row" id="dwgRow" style="display:none"><button type="button" class="dwg-btn" id="bDwg" onclick="toggleDwgMode()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg><span id="bDwgText">DWG</span></button><button type="button" class="dwg-btn" id="bNextQ" onclick="nextQueueTap()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
     <!-- Complete: one batch at a time (Jay 2026-12-07) - pick the batch, its parts not scanned yet are listed here;
          a part whose label is damaged is marked by hand from this list, with a photo of the label -->
     <div class="cb-box" id="cbBox" style="display:none">
@@ -1413,7 +1413,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-08.4';
+const APP_VERSION='2026-12-09.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1796,6 +1796,15 @@ function isCompleteStage(){
   const s=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);
   return!!(s&&s.stage_type!=='cutting'&&/^complete/i.test(String(s.stage_name||'').trim()));
 }
+// Pick the batch first at EVERY scanning stage (Jay 2026-12-09: "the way we made the Complete stage" - every stage):
+// any stage but Cut (the cutting log scans no parts) and None (single scan)
+function isBatchPickStage(){
+  if(!cfg.stageNumber)return false;
+  const s=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);
+  return!!(s&&s.stage_type!=='cutting');
+}
+// Next in queue: picks the batch to scan (Bending keeps DWG for the drawings)
+function nextQueueTap(){if(isBatchPickStage())cbOpenPick();else openNextQueue();}
 function refreshSkidRow(){
   refreshDwgRow();refreshCompleteRest();try{cbRefresh();}catch(e){}
   const row=$('skidRow');if(!row)return;
@@ -1816,7 +1825,7 @@ function setSkid(c){cfg.cskid=c;lsSet(LS.cfg,cfg);refreshSkidRow();}
 // the PDF. That scan is NOT recorded. One lookup per tap.
 let dwgMode=false;
 function refreshDwgRow(){
-  const nq=$('nqRowComplete');if(nq){let c=false;try{c=isCompleteStage();}catch(e){}nq.style.display=c?'':'none';}
+  const nq=$('nqRowComplete');if(nq){let c=false;try{c=isBatchPickStage()&&!isMachineRequiredStage();}catch(e){}nq.style.display=c?'':'none';} // Bending has its own Next in queue beside DWG
   const r=$('dwgRow');if(!r)return;
   let on=false;try{on=isMachineRequiredStage();}catch(e){}
   r.style.display=on?'':'none';
@@ -2586,7 +2595,7 @@ async function autoRescue(){
   if(!v||v.readyState<2||!v.videoWidth||!cfg.url||!navigator.onLine||serverDown)return;
   if(hoMode||dwgMode||document.body.classList.contains('dlv-scan')||document.querySelector('.mbg.on'))return;
   if(isMachineRequiredStage()&&!cfg.machine)return;
-  if(isCompleteStage()&&!cbState())return;
+  if(isBatchPickStage()&&!cbState())return;
   rescueBusy=true;rescueLast=Date.now();rescueFails=[];
   const dir=scanMode==='DIRECTED';
   try{
@@ -2594,7 +2603,7 @@ async function autoRescue(){
     const img=c.toDataURL('image/jpeg',0.9);
     setEngine('Hard to read - reading the printed code\u2026','');
     const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({device_id:deviceId,device:cfg.dev,auto:true,image:img,batch:dir?dirBatch:(isCompleteStage()&&cbState()?cbState().batch:undefined),stage_number:!dir&&cfg.stageNumber!=null?cfg.stageNumber:undefined})});
+      body:JSON.stringify({device_id:deviceId,device:cfg.dev,auto:true,image:img,batch:dir?dirBatch:(isBatchPickStage()&&cbState()?cbState().batch:undefined),stage_number:!dir&&cfg.stageNumber!=null?cfg.stageNumber:undefined})});
     const j=await r.json().catch(()=>({}));
     setEngine('Scanning\u2026','scanning');
     if(!r.ok||document.querySelector('.mbg.on'))return;
@@ -2681,7 +2690,7 @@ async function handleRaw(raw,method){
     beep('err');showFlash('bad','Not a Matrex code — barcode ignored.');logDecodeReject(raw);return;
   }
   // Complete, one batch at a time (Jay 2026-12-07): pick the batch first; offline, a label not in it is stopped here
-  if(isCompleteStage()){
+  if(isBatchPickStage()){ // every scanning stage (Jay 2026-12-09)
     const c=cbState();
     if(!c){beep('err');showFlash('bad','Pick the batch first - tap Next in queue');return;}
     if((!navigator.onLine||serverDown)&&cbParts&&cbParts.length&&!cbParts.some(p=>p.unique_id===raw)){beep('err');showFlash('bad','Not in batch '+c.batch+' - not recorded');return;}
@@ -2798,7 +2807,7 @@ async function handleScan(uniqueId,method){
 
   const part=blankPart(uniqueId);
   if(method)part.method=method; // LABEL = picked from a damaged label's suggestion, DAMAGED = marked by hand with a photo
-  if(isCompleteStage()&&cbState())part.onlyBatch=cbState().batch;
+  if(isBatchPickStage()&&cbState())part.onlyBatch=cbState().batch;
 
   if(!cfg.url){
     part.flag='UNVERIFIED';part.matchStatus='UNVERIFIED';
@@ -3367,7 +3376,7 @@ $('mDupAdd').onclick=()=>{modal('mDup',false);if(pendingDup){pendingDup.flag='DU
 $('mDupSkip').onclick=()=>{modal('mDup',false);pendingDup=null;showFlash('bad','Duplicate skipped');};
 
 // ── MANUAL ENTRY ───────────────────────────────────────────
-$('bManual').onclick=()=>{if(isCompleteStage()){beep('err');showFlash('bad','At Complete a damaged label is marked from the batch list under the camera');return;}['manName','manProj','manFloor','manType','manSize','manQty','manCol'].forEach(id=>$(id).value='');$('manName').classList.remove('err');$('manNameErr').style.display='none';modal('mManual',true);$('manName').focus();};
+$('bManual').onclick=()=>{if(isBatchPickStage()){beep('err');showFlash('bad','A damaged label is marked from the batch list under the camera, with its photo');return;}['manName','manProj','manFloor','manType','manSize','manQty','manCol'].forEach(id=>$(id).value='');$('manName').classList.remove('err');$('manNameErr').style.display='none';modal('mManual',true);$('manName').focus();};
 $('manName').addEventListener('input',()=>{$('manName').classList.remove('err');$('manNameErr').style.display='none';});
 $('manCopy').onclick=()=>{
   const b=$('manCopy');
@@ -3968,7 +3977,7 @@ async function lrAsk(body){
   let j;
   try{
     const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
-      body:JSON.stringify(Object.assign({device_id:deviceId,device:cfg.dev,batch:lrMode==='dir'?dirBatch:(isCompleteStage()&&cbState()?cbState().batch:undefined),stage_number:lrMode==='scan'&&cfg.stageNumber!=null?cfg.stageNumber:undefined},body))});
+      body:JSON.stringify(Object.assign({device_id:deviceId,device:cfg.dev,batch:lrMode==='dir'?dirBatch:(isBatchPickStage()&&cbState()?cbState().batch:undefined),stage_number:lrMode==='scan'&&cfg.stageNumber!=null?cfg.stageNumber:undefined},body))});
     j=await r.json().catch(()=>({}));
     if(!r.ok){lrMsg(j.error||('The server said '+r.status+' - try again.'));return;}
   }catch(e){lrMsg('No answer from the server - try again.');return;}
@@ -4006,7 +4015,7 @@ let cbParts=null,cbReloadT=null;
 function cbState(){const c=lsGet(LS_CB);return c&&c.batch&&c.stage===cfg.stageNumber?c:null;}
 function cbRefresh(){
   const box=$('cbBox');if(!box)return;
-  let on=false;try{on=isCompleteStage();}catch(e){}
+  let on=false;try{on=isBatchPickStage();}catch(e){}
   box.style.display=on?'':'none';
   if(!on)return;
   const c=cbState();
@@ -4023,7 +4032,7 @@ function cbRender(){
   const doneRows=cbParts.filter(p=>p.done).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
     +'<span class="cb-ok">&#10003; Scanned</span></div>').join(''); // scanned ones too, under the ones left (Jay 2026-12-08)
-  if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned - the batch is ready for its packing slip.</div>'+doneRows;return;}
+  if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned'+(isCompleteStage()?' - the batch is ready for its packing slip.':' at this stage.')+'</div>'+doneRows;return;}
   list.innerHTML=left.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
     +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('')+doneRows;
@@ -4056,7 +4065,7 @@ function cbMarkDone(uid){
 function cbPickItem(b,meta){return '<button type="button" class="nq-item" data-b="'+esc(b)+'"><div class="nq-top"><span style="flex:1;min-width:0;overflow-wrap:anywhere">'+esc(b)+'</span><span class="nq-go" aria-hidden="true">&rsaquo;</span></div><div class="nq-meta">'+meta+'</div></button>';}
 function cbBindPick(){$('cbPickList').querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>cbSelect(x.dataset.b));}
 async function cbOpenPick(){
-  $('cbSearch').value='';$('cbPickList').innerHTML='';$('cbPickMsg').textContent='Loading the Complete queue…';
+  $('cbSearch').value='';$('cbPickList').innerHTML='';$('cbPickMsg').textContent='Loading the queue…';
   modal('mCbPick',true);
   if(!cfg.url||!navigator.onLine||serverDown){$('cbPickMsg').textContent='Picking a batch needs the server - it is not reachable right now.';return;}
   try{
@@ -4064,7 +4073,7 @@ async function cbOpenPick(){
     const j=await r.json().catch(()=>({}));
     if($('cbSearch').value.trim())return;
     if(!r.ok){$('cbPickMsg').textContent=j.error||'Could not load the queue - type the batch name.';return;}
-    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Complete queue - top = next:':'Nothing in the Complete queue - type the batch name.';
+    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Queue - top = next:':'Nothing in the queue - type the batch name.';
     $('cbPickList').innerHTML=(j.queue||[]).map(v=>cbPickItem(v.batch,'<b>'+v.left+'</b> of '+v.total+' parts left'+(v.job_name?' · '+esc(v.job_name):''))).join('');cbBindPick();
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 }
@@ -4133,7 +4142,7 @@ async function lrPick(s){
   if(!s)return;
   modal('mLabelRead',false);
   // Complete: the photo goes on the server with the part (damaged-label mark)
-  if(lrMode==='scan'&&isCompleteStage()&&cbState()){cbDamaged(s,lrPhotoData);return;}
+  if(lrMode==='scan'&&isBatchPickStage()&&cbState()){cbDamaged(s,lrPhotoData);return;}
   if(lrMode==='dir'){directedScan(s.unique_id,false,'LABEL');return;}
   if(isMachineRequiredStage()&&!cfg.machine){beep('err');nudgeMachineSelection('Select your machine before scanning — required');return;}
   await handleScan(s.unique_id,'LABEL');
