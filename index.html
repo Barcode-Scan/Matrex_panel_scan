@@ -1438,7 +1438,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.13';
+const APP_VERSION='2026-12-09.14';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4174,13 +4174,13 @@ function cbDamaged(p,photo){
 $('cbDmgPhoto').onclick=()=>{$('cbDmgFile').value='';$('cbDmgFile').click();};
 $('cbDmgFile').onchange=async()=>{
   const f=$('cbDmgFile').files&&$('cbDmgFile').files[0];if(!f)return;
-  try{cbDmgPhoto=await lrShrink(f);$('cbDmgPrev').src=cbDmgPhoto;$('cbDmgPrev').style.display='block';$('cbDmgOk').disabled=false;$('cbDmgErr').classList.remove('on');}
+  try{cbDmgPhoto=await lrShrink(f);$('cbDmgPrev').src=cbDmgPhoto;$('cbDmgPrev').style.display='block';$('cbDmgOk').disabled=false;$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';}
   catch(e){$('cbDmgErr').textContent='The photo could not be opened - take it again.';$('cbDmgErr').classList.add('on');}
 };
 $('cbDmgCancel').onclick=()=>modal('mCbDmg',false);
 async function cbDmgSend(p,anyway){
   const c=cbState(),btn=$('cbDmgOk');if(!c||!p||!cbDmgPhoto)return;
-  btn.disabled=true;btn.textContent='Saving the photo…';$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
+  btn.disabled=true;btn.textContent='Checking the photo…';$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
   try{
     const r=await fetch(cfg.url+'/parts/damaged-label',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
       body:JSON.stringify({device_id:deviceId,device:cfg.dev,stage_number:cfg.stageNumber,batch:c.batch,unique_id:p.unique_id,photo:cbDmgPhoto,anyway:!!anyway})});
@@ -4190,6 +4190,14 @@ async function cbDmgSend(p,anyway){
       $('cbDmgOther').innerHTML='<button class="btn btn-solid" type="button" id="cbDmgOtherBtn" style="margin-top:10px">Mark '+esc(j.other.tag)+' ('+esc(j.other.size)+') instead</button>';
       $('cbDmgOtherBtn').onclick=()=>{const o=cbParts&&cbParts.find(x=>x.unique_id===j.other.unique_id);if(o&&o.done){$('cbDmgErr').textContent=j.other.tag+' is already scanned.';return;}cbDmgPart=o||j.other;cbDmgSend(cbDmgPart,true);};
       btn.disabled=false;btn.textContent='Mark scanned';return;
+    }
+    // no words read on the photo (blurry / dark / glare): retake, or use it when the label really cannot be read (Jay 2026-12-09)
+    if(j.status==='NO_TEXT'){
+      beep('err');$('cbDmgErr').textContent=j.error+' Take it again, or use this photo if the label really cannot be read.';$('cbDmgErr').classList.add('on');
+      $('cbDmgOther').innerHTML='<button class="btn btn-solid" type="button" id="cbDmgRetake" style="margin-top:10px">Retake photo</button><button class="btn btn-outline" type="button" id="cbDmgAnyway" style="margin-top:8px">Use this photo</button>';
+      $('cbDmgRetake').onclick=()=>$('cbDmgPhoto').click();
+      $('cbDmgAnyway').onclick=()=>cbDmgSend(p,true);
+      btn.disabled=true;btn.textContent='Mark scanned';return;
     }
     if(!r.ok||!j.ok){$('cbDmgErr').textContent=j.error||('The server said '+r.status+' - try again.');$('cbDmgErr').classList.add('on');btn.disabled=false;btn.textContent='Mark scanned';return;}
     modal('mCbDmg',false);
