@@ -201,6 +201,12 @@ body.cut-stage #scrDelivery .sb-spacer{display:none!important}
 /* DWG at Bending + Complete the rest (2026-11-11) */
 .dwg-row{margin-bottom:12px;display:flex;gap:10px}
 .dwg-row .dwg-btn{flex:1;min-width:0}
+/* one row of four tiles at Bending (Jay 2026-12-09): Break Press 1, Break Press 2, DWG, Next in queue - icon over name */
+.tool-row{display:flex;gap:8px}
+.tool-row>.mach-quickrow,.tool-row>.dwg-row{display:contents}
+.tool-row .mach-qbtn,.tool-row .dwg-btn{flex:1 1 0;min-width:0;min-height:68px;margin-bottom:12px;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:8px 4px;border-radius:16px;width:auto}
+.tool-row .mach-qbtn-name,.tool-row .dwg-btn{font-size:calc(13px*var(--kt,1));line-height:1.2;text-align:center}
+.tool-row .mach-qbtn-name{text-align:center}
 /* Next in queue (2026-11-12) */
 .nq-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;margin:6px 0 4px;text-align:left}
 .nq-item{border:1.5px solid var(--gray-200);border-radius:12px;padding:10px 12px;background:var(--white)}
@@ -954,10 +960,12 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <!-- Machine quick-select: both machines sit here directly, always
          visible - one tap on either selects it, no pill/sheet to open
          first. See MACHINES/selectMachine() below. -->
+    <div class="tool-row">
     <div class="mach-quickrow" id="machQuickRow" style="display:none"></div>
 
     <!-- Bending: tap DWG, then scan any label of a batch to open its drawing (2026-11-11). -->
     <div class="dwg-row" id="dwgRow" style="display:none"><button type="button" class="dwg-btn" id="bDwg" onclick="toggleDwgMode()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg><span id="bDwgText">DWG</span></button><button type="button" class="dwg-btn" id="bNextQ" onclick="nextQueueTap()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    </div>
     <!-- Complete: one batch at a time (Jay 2026-12-07) - pick the batch, its parts not scanned yet are listed here;
          a part whose label is damaged is marked by hand from this list, with a photo of the label -->
     <div class="cb-box" id="cbBox" style="display:none">
@@ -1414,7 +1422,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.2';
+const APP_VERSION='2026-12-09.3';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1850,12 +1858,14 @@ function refreshDwgRow(){
 }
 function setDwgMode(on){
   dwgMode=on;const b=$('bDwg');if(!b)return;
-  b.classList.toggle('on',on);$('bDwgText').textContent=on?'Scan a label - tap here to cancel':'DWG';
+  b.classList.toggle('on',on);$('bDwgText').textContent=on?'Cancel':'DWG';
 }
 function toggleDwgMode(){
   if(!dwgMode&&(!cfg.url||!navigator.onLine||serverDown)){beep('err');showFlash('bad','Drawings need the server - it is not reachable right now');return;}
+  // a batch picked (Jay 2026-12-09): its drawings open straight away
+  if(!dwgMode&&isBatchPickStage()&&cbState()){queueDrawings(cbState().batch,true);return;}
   setDwgMode(!dwgMode);
-  if(dwgMode)showFlash('ok','Scan any label of the batch to see its drawing');
+  if(dwgMode)showFlash('ok','Scan any label of the batch to see its drawing - tap Cancel to stop');
 }
 // ── NEXT IN QUEUE (Jay, 2026-11-12) - Bending (beside DWG) and Complete: the
 // stage's queue from the Daily Planner, top = start next. Read only; the office
@@ -1898,13 +1908,13 @@ function showDrawings(j,fromQueue){
 function closeDwg(){modal('mDwg',false);if(dwgBackToQueue){dwgBackToQueue=false;modal('mNextQ',true);}}
 // DWG on a queue entry (Bending / Complete, 2026-11-12): the batch's drawings, no scan needed.
 // 2026-11-13 (Jay): tapping the batch entry shows its drawings and schedule PDF(s) to pick from.
-async function queueDrawings(batch){
+async function queueDrawings(batch,fromBatch){
   if(!cfg.url||!navigator.onLine||serverDown){beep('err');showFlash('bad','Drawings need the server - it is not reachable right now');return;}
   try{
     const res=await fetch(cfg.url+'/parts/drawings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,batch,stage_number:cfg.stageNumber||undefined}),signal:AbortSignal.timeout(8000)});
     const j=await res.json().catch(()=>({}));
     if(!res.ok){beep('err');showFlash('bad',res.status===403?'This phone is not approved yet':(j.error||'Could not get the drawing'));return;}
-    modal('mNextQ',false);showDrawings(j,true);
+    modal('mNextQ',false);showDrawings(j,!fromBatch);
   }catch(e){beep('err');showFlash('bad','Could not reach the server for the drawing');}
 }
 async function lookupDrawings(uid){
