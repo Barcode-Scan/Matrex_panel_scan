@@ -1424,7 +1424,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.5';
+const APP_VERSION='2026-12-09.6';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -5307,8 +5307,10 @@ $('bLock').onclick=()=>{
 // stuck scanner/camera screen can't just be re-served the same stale
 // cached app - same fix as the admin dashboards' hard-refresh button.
 function hardRefresh(ask){
-  if(ask===true&&!confirm('Refresh the app now? Anything not yet saved on this screen will be cleared.'))return;
-  const goFresh=()=>{location.href=location.pathname+'?_hr='+Date.now();};
+  if(ask===true&&!confirm('Refresh the app now? Anything not yet saved on this screen will be cleared.'))return false;
+  try{saveScans();}catch(e){}
+  soundRefresh(); // Jay 2026-12-09: a sound when it refreshes - heard before the page goes
+  const goFresh=()=>{setTimeout(()=>{location.href=location.pathname+'?_hr='+Date.now();},320);};
   if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations){
     navigator.serviceWorker.getRegistrations().then(regs=>Promise.all(regs.map(r=>r.unregister()))).catch(()=>{}).then(goFresh);
   }else{
@@ -5386,6 +5388,31 @@ function primeAudio(){
 }
 document.addEventListener('pointerdown',primeAudio,{once:true});
 function isAudioMuted(){return!!lsGet(LS.muteAudio);}
+// Jay 2026-12-09: a soft click on every button tap, like the phone keyboard, and a rising two-note sound on refresh.
+// Both follow the Scan sound switch in Settings.
+let tickBuf=null;
+function soundTick(){
+  if(isAudioMuted())return;
+  try{
+    primeAudio();if(!AC)return;
+    if(!tickBuf){const n=Math.floor(AC.sampleRate*0.012);tickBuf=AC.createBuffer(1,n,AC.sampleRate);const d=tickBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);}
+    const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+    src.buffer=tickBuf;f.type='bandpass';f.frequency.value=3200;f.Q.value=0.9;g.gain.value=0.5;
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start();
+  }catch(e){}
+}
+function soundRefresh(){
+  if(isAudioMuted())return;
+  try{
+    primeAudio();if(!AC)return;const t=AC.currentTime;
+    [[660,0],[990,.09]].forEach(([fr,at])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=fr;o.connect(g);g.connect(AC.destination);
+      g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(.22,t+at+.015);g.gain.exponentialRampToValueAtTime(.001,t+at+.16);o.start(t+at);o.stop(t+at+.18);});
+  }catch(e){}
+}
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest&&e.target.closest('button,a[href],select,[role="button"],input[type="checkbox"],input[type="radio"],label.switch,.nq-item');
+  if(b&&!b.disabled)soundTick();
+},{passive:true});
 function beep(k){
   if(!isAudioMuted()){
     try{
@@ -5462,8 +5489,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   },{passive:true});
   const end=()=>{
     if(y0==null||busy)return;
-    if(dy>=NEED){busy=true;el.classList.add('go');el.classList.remove('ready');paint();try{saveScans();}catch(e){}setTimeout(()=>location.reload(),250);}
-    else reset();
+    if(dy>=NEED){
+      const scr=(document.querySelector('.screen.on')||{}).id||'';
+      busy=true;el.classList.add('go');el.classList.remove('ready');paint();
+      if(hardRefresh(scr==='scrDirected'||scr==='scrDelivery')===false){busy=false;el.classList.remove('go');reset();}
+    }else reset();
   };
   document.addEventListener('touchend',end,{passive:true});
   document.addEventListener('touchcancel',()=>{if(!busy)reset();},{passive:true});
