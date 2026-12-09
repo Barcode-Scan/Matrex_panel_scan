@@ -467,6 +467,11 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 .cut-sel{flex:1;min-width:0;height:44px;background:var(--gray-100);border:1.5px solid transparent;color:var(--gray-900);font-size:16px;font-weight:600;padding:0 10px;border-radius:12px;font-family:inherit;outline:none}
 .cut-sel.on{border-color:var(--blue-600);color:var(--blue-600)}
 .cut-sel:focus{border-color:var(--blue-600)}
+.cut-today-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:10px 16px;border:1.5px solid var(--blue-600);border-radius:14px;background:var(--white);color:var(--blue-600);font-family:inherit;font-size:16px;font-weight:700;text-align:left}
+.cut-day{display:flex;gap:8px;align-items:center;margin:0 0 12px}.cut-day b{flex:1;text-align:center;font-size:17px}.cut-day .cut-clear{min-width:52px}.cut-day .cut-clear:disabled{opacity:.35}
+.cut-ent{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--gray-600);padding:5px 0;border-top:1px solid var(--gray-200)}.cut-ent b{color:var(--gray-900)}
+.cut-ent-h{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gray-600);margin:10px 0 2px}
+.cut-ent-add{margin-top:10px;color:var(--blue-600);font-weight:700;font-size:15px}
 .cut-clear{height:44px;padding:0 14px;border:none;border-radius:12px;background:var(--gray-100);color:var(--blue-600);font-size:15px;font-weight:600;font-family:inherit;flex-shrink:0}
 .cut-clear[hidden]{display:none}
 .search-inp:focus{background-color:var(--white);border-color:var(--blue-600);box-shadow:0 0 0 4px var(--blue-50)}
@@ -1433,7 +1438,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.9';
+const APP_VERSION='2026-12-09.10';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4374,7 +4379,7 @@ setInterval(()=>{if(cutView==='list'&&$('scrCutting').classList.contains('on')&&
 
 function openCuttingScreen(){
   stopScanner();
-  cutView='list';cutCurrent=null;cutMsg=null;
+  cutFromToday=false;cutView='list';cutCurrent=null;cutMsg=null;
   $('cutTitle').textContent='Cutting Log';$('cutSub').textContent='Pick a batch';
   $('cutSearchWrap').style.display='';$('cutSearchInp').value='';
   $('bBackCutting').style.visibility=isCuttingStage()?'hidden':'visible';
@@ -4430,6 +4435,7 @@ function renderCutList(){
   if(isCuttingStage()&&!ovnCheckedToday()&&new Date().getHours()>=5)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
   const ovTonight=[...new Set(ovnRuns.map(r=>r.batch))];
   if(ovTonight.length)h+='<div class="cut-msg ok"><b>Running overnight:</b> '+ovTonight.map(esc).join(', ')+' - log what it cut when the morning shift starts.</div>';
+  h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; What was cut today</span><span aria-hidden="true">&#8250;</span></button>';
   h+='<label class="cut-check" style="border-top:none;padding-top:0"><input type="checkbox" '+(cutShowAll?'checked':'')+' onchange="cutShowAll=this.checked;loadCutBatches()"> Show finished batches too</label>';
   if(filtered)h+='<div class="cut-order-note"><b>Showing '+list.length+' of '+cutBatches.length+' batches</b></div>';
   if(list.some(b=>b.queue_position))h+='<div class="cut-order-note">Cut in this order - #1 first. The office sets the order; it updates by itself.</div>';
@@ -4454,6 +4460,45 @@ function openCutBatch(batch){
   $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading…</div></div>';
   loadCutBatch(batch);
 }
+// WHAT WAS CUT (Jay 2026-12-09): every cutting entry of a day, batch by batch, to check against what was really
+// cut. Tap a batch = its normal Cutting Log, to add what is missing; Back comes here again. Up to 7 days back.
+let cutDay='',cutFromToday=false;
+function cutDayName(d){return d===cutYmd(new Date())?'Today':new Date(d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}
+function openCutToday(day){
+  cutView='today';cutMsg=null;cutFromToday=false;cutDay=day||cutYmd(new Date());
+  $('bBackCutting').style.visibility='visible';$('cutSearchWrap').style.display='none';
+  $('cutTitle').textContent='What was cut';$('cutSub').textContent=cutDayName(cutDay);
+  $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading&hellip;</div></div>';
+  loadCutToday();
+}
+function cutDayShift(n){const d=new Date(cutDay+'T12:00:00');d.setDate(d.getDate()+n);openCutToday(cutYmd(d));}
+async function loadCutToday(){
+  const day=cutDay;
+  try{const d=await cutGet('/cutting/today?date='+day);if(cutView==='today'&&cutDay===day)renderCutToday(d);}
+  catch(e){if(cutView==='today')$('cutContent').innerHTML='<div class="cut-msg err">'+esc(e.message)+'</div>';}
+}
+function renderCutToday(d){
+  const today=cutYmd(new Date()),min=cutYmd(new Date(Date.now()-7*864e5)),t=d.totals||{};
+  const when=e=>e.overnight?'Overnight':new Date(e.cut_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  let h='<div class="cut-day"><button type="button" class="cut-clear" aria-label="Day before"'+(cutDay<=min?' disabled':'')+' onclick="cutDayShift(-1)">&#9664;</button><b>'+esc(cutDayName(cutDay))+'</b>'
+    +'<button type="button" class="cut-clear" aria-label="Next day"'+(cutDay>=today?' disabled':'')+' onclick="cutDayShift(1)">&#9654;</button></div>';
+  const q=cutQueue().filter(p=>cutYmd(new Date(p.cut_at||Date.now()))===cutDay);
+  if(q.length)h+='<div class="cut-msg warn">'+q.length+' save'+(q.length===1?' is':'s are')+' still on this phone ('+[...new Set(q.map(p=>p.batch))].map(esc).join(', ')+') - not in this list yet. They send by themselves when the server is reachable.</div>';
+  if(!d.batches.length){
+    h+='<div class="empty-box"><div class="et">Nothing logged '+(cutDay===today?'today':'on this day')+'</div><div class="es">If sheets were cut, go Back, pick the batch and log them.</div></div>';
+  }else{
+    h+='<div class="cut-order-note"><b>'+d.batches.length+' batch'+(d.batches.length===1?'':'es')+' &middot; '+(t.cut||0)+' sheets cut'+(t.damaged?' &middot; '+t.damaged+' damaged':'')+(t.offcuts?' &middot; '+t.offcuts+' offcuts':'')+'</b><br>Check it against what was really cut. Something missing? Tap the batch and add it.</div>';
+    h+=d.batches.map(b=>'<div class="cut-card tap" onclick="cutTodayOpen(\''+esc(b.batch).replace(/'/g,"\\'")+'\')">'
+      +'<div class="cut-head"><div style="flex:1;min-width:0"><div class="cut-batch">'+esc(b.batch)+'</div><div class="cut-meta">'+esc([b.job_name,b.floor_or_work_order].filter(Boolean).join(' \u00b7 '))+'</div></div>'+cutStatusTag(b.cut_status)+'</div>'
+      +b.entries.map(e=>'<div class="cut-ent"><span>'+esc(when(e))+' &middot; '+esc(e.material)+(e.finish?' &middot; '+esc(e.finish):'')+(e.operator?' &middot; '+esc(e.operator):'')+'</span>'
+        +'<span style="text-align:right;white-space:nowrap"><b>'+e.sheets_cut+' cut</b>'+(e.sheets_damaged?'<br>'+e.sheets_damaged+' damaged':'')+(e.offcuts_used?'<br>'+e.offcuts_used+' offcuts':'')+(e.line_finished?'<br>&#10003; finished':'')+'</span></div>').join('')
+      +'<div class="cut-ent-h">Batch so far</div>'+b.lines.map(l=>'<div class="cut-line"><span>'+esc(l.material)+(l.finish?' &middot; '+esc(l.finish):'')+'</span><span>'+(l.done?'&#10003; ':'')+l.cut+' / '+cutQty(l.programmed)+' sheets</span></div>').join('')
+      +'<div class="cut-ent-add">Add what is missing &#8250;</div></div>').join('');
+  }
+  h+='<div class="cut-order-note">A batch that was cut but is not here? Go Back, pick it from the list and log it.</div>';
+  $('cutContent').innerHTML=h;
+}
+function cutTodayOpen(batch){openCutBatch(batch);cutFromToday=true;}
 async function loadCutBatch(batch,keepInputs){
   if(!batch)return;
   try{
@@ -4779,8 +4824,9 @@ $('bCutting').onclick=openCuttingScreen;
 $('bCuttingMain').onclick=openCuttingScreen;
 $('cutSearchInp').addEventListener('input',()=>{if(cutView==='list')renderCutList();});
 $('bBackCutting').onclick=()=>{
-  if(cutView==='detail'){
-    cutView='list';cutCurrent=null;cutMsg=null;
+  if(cutView==='detail'&&cutFromToday){cutCurrent=null;openCutToday(cutDay);return;}
+  if(cutView==='detail'||cutView==='today'){
+    cutView='list';cutCurrent=null;cutMsg=null;cutFromToday=false;
     $('cutTitle').textContent='Cutting Log';$('cutSub').textContent='Pick a batch';
     $('cutSearchWrap').style.display='';
     $('bBackCutting').style.visibility=isCuttingStage()?'hidden':'visible';
