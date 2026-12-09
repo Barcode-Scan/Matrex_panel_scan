@@ -1438,7 +1438,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.10';
+const APP_VERSION='2026-12-09.11';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4158,6 +4158,8 @@ $('cbSearch').addEventListener('input',()=>{clearTimeout(cbSearchT);cbSearchT=se
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 },350);});
 $('cbPickClose').onclick=()=>modal('mCbPick',false);
+// Next in queue (both kinds): a tap outside the sheet closes it - back to the main page (Jay 2026-12-09)
+['mCbPick','mNextQ'].forEach(id=>{const m=$(id);if(m)m.addEventListener('click',e=>{if(e.target===m)modal(id,false);});});
 // a damaged label: a photo of it first, then the part is marked scanned
 let cbDmgPart=null,cbDmgPhoto=null;
 function cbDamaged(p,photo){
