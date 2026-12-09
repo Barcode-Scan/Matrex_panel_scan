@@ -1424,7 +1424,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.6';
+const APP_VERSION='2026-12-09.7';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1603,7 +1603,7 @@ function phoneFromServer(j){
   if(!j)return;
   if(j.pw)lsSet(LS_PW,j.pw);
   const moved=applyStageLock(j.settings);
-  applyPushedUrl(j.settings);
+  applyPushedUrl(j.settings);applyMachineLock(j.settings);
   if(!j.settings||!j.settings_at||j.settings_at===lsGet(LS_SET_AT)){if(moved){showFlash('ok','Stage set by the office');registerDevice();}return;}
   const s=j.settings;
   if(s.device_name)cfg.dev=s.device_name;
@@ -1734,7 +1734,17 @@ function machineIconSvg(color){
 // Tapping an already-active machine clears it (back to "none picked") -
 // same toggle-off feel as everything else in this app that's a one-tap
 // selector, so there's no separate "clear" control to hunt for.
+// Break Press set by an Admin on the dashboard (Jay 2026-12-09): kept, the operator cannot switch it
+const LS_MACH_LOCK='mx_mach_lock';
+function machLock(){const m=lsGet(LS_MACH_LOCK);return MACHINES.some(x=>x.id===m)?m:null;}
+function applyMachineLock(s){
+  const m=s&&MACHINES.some(x=>x.id===s.machine)?s.machine:null;
+  lsSet(LS_MACH_LOCK,m);
+  if(m&&cfg.machine!==m){cfg.machine=m;lsSet(LS.cfg,cfg);try{refreshMachineButtons();}catch(e){}showFlash('ok',MACHINES.find(x=>x.id===m).name+' set by the office');}
+}
 function selectMachine(id){
+  const lk=machLock();
+  if(lk){if(id!==lk){beep('err');showFlash('bad','Set to '+MACHINES.find(x=>x.id===lk).name+' by the office - an Admin changes it on the dashboard');}cfg.machine=lk;lsSet(LS.cfg,cfg);refreshMachineButtons();return;}
   cfg.machine=(cfg.machine===id)?null:id;
   lsSet(LS.cfg,cfg);
   refreshMachineButtons();
@@ -2558,7 +2568,8 @@ async function runWithDevice(deviceId){
     // whoever had this phone last) so scanning stays blocked (see
     // handleRaw) until it's actively picked again, right now, by
     // whoever's actually holding this phone.
-    if(isMachineRequiredStage()){
+    if(isMachineRequiredStage()&&machLock()){cfg.machine=machLock();lsSet(LS.cfg,cfg);refreshMachineButtons();} // set by the office: kept
+    else if(isMachineRequiredStage()){
       cfg.machine=null;lsSet(LS.cfg,cfg);refreshMachineButtons();
       nudgeMachineSelection('Select your machine before scanning — required');
     }
