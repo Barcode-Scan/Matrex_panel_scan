@@ -1302,6 +1302,8 @@ textarea.ps-line{resize:vertical;min-height:44px}
   <div class="m-desc">Take a photo of the whole label. The words on it are matched to the parts still to scan. Check the part, then tap Scan this part.</div>
   <button class="btn btn-solid" id="lrPhoto" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Take photo of label</button>
   <input type="file" id="lrFile" accept="image/*" capture="environment" style="display:none">
+  <div class="fg" id="lrNoBox" style="margin-top:14px;display:none"><label class="fg-label" for="lrNo">Or type the No. on the black tab</label>
+    <input class="fg-input" id="lrNo" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="e.g. 16"></div>
   <div class="fg" style="margin-top:14px"><label class="fg-label" for="lrText">Or type what you can read - tag, size, sheet name</label>
     <input class="fg-input" id="lrText" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. P-4 38 X 762"></div>
   <button class="btn btn-outline" id="lrFind" type="button">Find the part</button>
@@ -1438,7 +1440,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.15';
+const APP_VERSION='2026-12-09.16';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2662,8 +2664,9 @@ async function autoRescue(still){
     setEngine('Scanning\u2026','scanning');
     if(!r.ok||document.querySelector('.mbg.on'))return;
     if(j.code){const raw=shouldAcceptScan(j.code.unique_id,Date.now());if(!raw)return;noteScanActivity();dir?handleDirectedRaw(raw):handleRaw(raw,'SCAN');return;}
-    if(j.status==='MATCH'&&j.suggestions&&j.suggestions.length){openLabelRead(dir?'dir':'scan');lrPhotoData=img;lrShow(j);return;}
-    if(still)return; // held still but no label words read (a wall, a drawing): say nothing
+    // held still (no one asked): the part list pops up only when one part surely fits; else a short note (Jay 2026-12-09)
+    if(j.status==='MATCH'&&j.suggestions&&j.suggestions.length&&(!still||j.suggestions[0].sure)){openLabelRead(dir?'dir':'scan');lrPhotoData=img;lrShow(j);return;}
+    if(still){if(j.status==='MATCH')showFlash('bad','Label hard to read - tap Damaged label and type its No.');return;} // held still but no label words read (a wall, a drawing): say nothing
     showFlash('bad','Label hard to read - hold it flat and a little closer, or tap Damaged label? Read it');
   }catch(e){setEngine('Scanning\u2026','scanning');}
   finally{rescueBusy=false;}
@@ -4023,6 +4026,7 @@ $('dirManualCancel').onclick=()=>modal('mDirManual',false);
 let lrMode='scan',lrPhotoData=null;
 function openLabelRead(mode){
   lrMode=mode;lrPhotoData=null;$('lrText').value='';$('lrOut').innerHTML='';
+  $('lrNo').value='';$('lrNoBox').style.display=(mode==='scan'&&isBatchPickStage()&&cbState()&&cbParts&&cbParts.some(p=>String(p.sheet_no||'').trim()))?'':'none';
   modal('mLabelRead',true);
 }
 $('bLabelRead').onclick=()=>openLabelRead('scan');
@@ -4037,6 +4041,20 @@ $('lrFile').onchange=async()=>{
 };
 $('lrFind').onclick=()=>{const t=$('lrText').value.trim();if(!t){lrMsg('Type the tag and the size or sheet name.');return;}lrBusy('Looking…');lrAsk({text:t});};
 $('lrText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('lrFind').click();}});
+// THE No. ON THE BLACK TAB (Jay 2026-12-09: "label has number and all the other information - utilise it while scanning the
+// damaged label"): with a batch picked, the phone already has its part list - typing the No. shows that part at once (one
+// card per sheet when the batch has several sheets with that No.). Then the usual photo + mark.
+function lrNoFind(){
+  const v=String($('lrNo').value||'').replace(/\D/g,''),c=cbState();
+  if(!v||!c||!cbParts){$('lrOut').innerHTML='';return;}
+  const hit=cbParts.filter(p=>String(p.sheet_no==null?'':p.sheet_no).trim()===v);
+  if(!hit.length){lrMsg('No part with No. '+v+' in batch '+c.batch+'.');return;}
+  const left=hit.filter(p=>!p.done);
+  if(!left.length){lrMsg('No. '+v+' ('+esc(hit[0].tag||'')+') is already scanned at this stage.');return;}
+  lrShow({status:'MATCH',suggestions:left.map(p=>({unique_id:p.unique_id,tag:p.tag||'',size:p.size||'',part_type:p.part_type||'',colour:p.colour||'',qty:p.qty||'',
+    sheet_name:p.sheet_name||'',sheet_no:String(p.sheet_no),batch:c.batch,left:1,copies:1,sure:left.length===1,matched:['sheet_no'],missed:[]}))});
+}
+$('lrNo').addEventListener('input',lrNoFind);
 const lrMsg=m=>{$('lrOut').innerHTML='<div class="lr-msg">'+esc(m)+'</div>';};
 const lrBusy=m=>{$('lrOut').innerHTML='<div class="lr-msg">'+esc(m)+'</div>';};
 // a phone photo -> a JPEG no wider than 1800 px (small enough to send fast, sharp enough to read)
