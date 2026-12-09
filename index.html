@@ -1438,7 +1438,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.11';
+const APP_VERSION='2026-12-09.12';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4437,7 +4437,7 @@ function renderCutList(){
   if(isCuttingStage()&&!ovnCheckedToday()&&new Date().getHours()>=5)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
   const ovTonight=[...new Set(ovnRuns.map(r=>r.batch))];
   if(ovTonight.length)h+='<div class="cut-msg ok"><b>Running overnight:</b> '+ovTonight.map(esc).join(', ')+' - log what it cut when the morning shift starts.</div>';
-  h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; What was cut today</span><span aria-hidden="true">&#8250;</span></button>';
+  h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; Cut sheet log</span><span aria-hidden="true">&#8250;</span></button>';
   h+='<label class="cut-check" style="border-top:none;padding-top:0"><input type="checkbox" '+(cutShowAll?'checked':'')+' onchange="cutShowAll=this.checked;loadCutBatches()"> Show finished batches too</label>';
   if(filtered)h+='<div class="cut-order-note"><b>Showing '+list.length+' of '+cutBatches.length+' batches</b></div>';
   if(list.some(b=>b.queue_position))h+='<div class="cut-order-note">Cut in this order - #1 first. The office sets the order; it updates by itself.</div>';
@@ -4469,7 +4469,7 @@ function cutDayName(d){return d===cutYmd(new Date())?'Today':new Date(d+'T12:00:
 function openCutToday(day){
   cutView='today';cutMsg=null;cutFromToday=false;cutDay=day||cutYmd(new Date());
   $('bBackCutting').style.visibility='visible';$('cutSearchWrap').style.display='none';
-  $('cutTitle').textContent='What was cut';$('cutSub').textContent=cutDayName(cutDay);
+  $('cutTitle').textContent='Cut sheet log';$('cutSub').textContent=cutDayName(cutDay);
   $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading&hellip;</div></div>';
   loadCutToday();
 }
