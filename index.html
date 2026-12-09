@@ -1325,6 +1325,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
   <div class="m-title">Label damaged</div>
   <div class="m-desc" id="cbDmgDesc"></div>
   <button class="btn btn-outline" id="cbDmgPhoto" type="button">Take photo of the damaged label</button>
+  <button class="btn btn-outline" id="cbDmgPart" type="button" style="margin-top:8px">No label left? Take photo of the part</button>
   <input type="file" id="cbDmgFile" accept="image/*" capture="environment" style="display:none">
   <img id="cbDmgPrev" alt="Photo of the damaged label" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:10px;background:var(--gray-100)">
   <div class="err-box" id="cbDmgErr" role="alert"></div>
@@ -1440,7 +1441,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.16';
+const APP_VERSION='2026-12-09.17';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4206,17 +4207,19 @@ $('cbPickClose').onclick=()=>modal('mCbPick',false);
 // Next in queue (both kinds): a tap outside the sheet closes it - back to the main page (Jay 2026-12-09)
 ['mCbPick','mNextQ'].forEach(id=>{const m=$(id);if(m)m.addEventListener('click',e=>{if(e.target===m)modal(id,false);});});
 // a damaged label: a photo of it first, then the part is marked scanned
-let cbDmgPart=null,cbDmgPhoto=null;
+let cbDmgPart=null,cbDmgPhoto=null,cbDmgKind='label';
 function cbDamaged(p,photo){
   if(!cfg.url||!navigator.onLine||serverDown){beep('err');showFlash('bad','Marking a damaged label needs the server - the photo is saved there');return;}
-  cbDmgPart=p;cbDmgPhoto=photo||null;
+  cbDmgPart=p;cbDmgPhoto=photo||null;cbDmgKind='label';
   $('cbDmgDesc').textContent='Mark '+(p.tag||p.unique_id)+(p.size?' ('+p.size+')':'')+' scanned by hand. Only when its label is damaged and will not scan. Take a photo of the damaged label - it is saved on the server.';
   $('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
   $('cbDmgPrev').style.display=cbDmgPhoto?'block':'none';if(cbDmgPhoto)$('cbDmgPrev').src=cbDmgPhoto;
   $('cbDmgOk').disabled=!cbDmgPhoto;$('cbDmgOk').textContent='Mark scanned';
   modal('mCbDmg',true);
 }
-$('cbDmgPhoto').onclick=()=>{$('cbDmgFile').value='';$('cbDmgFile').click();};
+$('cbDmgPhoto').onclick=()=>{cbDmgKind='label';$('cbDmgFile').value='';$('cbDmgFile').click();};
+// no label left on the part (rare): a photo of the part itself, saved as it is - nothing to read (Jay 2026-12-09)
+$('cbDmgPart').onclick=()=>{cbDmgKind='part';$('cbDmgFile').value='';$('cbDmgFile').click();};
 $('cbDmgFile').onchange=async()=>{
   const f=$('cbDmgFile').files&&$('cbDmgFile').files[0];if(!f)return;
   try{cbDmgPhoto=await lrShrink(f);$('cbDmgPrev').src=cbDmgPhoto;$('cbDmgPrev').style.display='block';$('cbDmgOk').disabled=false;$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';}
@@ -4228,7 +4231,7 @@ async function cbDmgSend(p,anyway){
   btn.disabled=true;btn.textContent='Checking the photo…';$('cbDmgErr').classList.remove('on');$('cbDmgOther').innerHTML='';
   try{
     const r=await fetch(cfg.url+'/parts/damaged-label',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
-      body:JSON.stringify({device_id:deviceId,device:cfg.dev,stage_number:cfg.stageNumber,batch:c.batch,unique_id:p.unique_id,photo:cbDmgPhoto,anyway:!!anyway})});
+      body:JSON.stringify({device_id:deviceId,device:cfg.dev,stage_number:cfg.stageNumber,batch:c.batch,unique_id:p.unique_id,photo:cbDmgPhoto,anyway:!!anyway,kind:cbDmgKind})});
     const j=await r.json().catch(()=>({}));
     if(j.status==='OTHER_PART'&&j.other){
       $('cbDmgErr').textContent=j.error+' Check the label.';$('cbDmgErr').classList.add('on');
