@@ -73,6 +73,9 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
   letter-spacing:-.011em;
   -webkit-font-smoothing:antialiased;overscroll-behavior:none}
 .screen{display:none;flex-direction:column;min-height:100%}
+/* no sign-in (Jay 2026-12-09): the opening page shows the MATREX name, then the phone opens its page */
+#scrLock .lock-title,#scrLock .lock-sub,#scrLock .f-label,#scrLock .f-wrap,#scrLock .f-hint,#scrLock #pwBtn,#scrLock #pwErr{display:none!important}
+#lockOpening{font-size:15px;font-weight:600;color:var(--gray-500);text-align:center;margin:18px 0 26px}
 /* pull down to refresh (Jay 2026-12-09) */
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 52px);z-index:90;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--white);color:var(--blue-600);box-shadow:var(--shadow-lg);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;will-change:transform}
 #ptr svg{transition:transform .15s}
@@ -553,6 +556,11 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 .cut-bar{height:6px;border-radius:3px;background:var(--gray-100);overflow:hidden;margin-bottom:6px}
 .cut-bar>div{height:100%;background:var(--blue-600)}
 .cut-bar.done>div{background:var(--green-700)}
+/* Next in queue cards = the cutting list look (Jay 2026-12-09); in the sheet they get a hairline so they show on white */
+#cbPickList{display:flex;flex-direction:column;margin-top:4px}
+#cbPickList .cut-card{border:1px solid var(--gray-200);margin-bottom:10px;width:100%;text-align:left;font:inherit;color:inherit;display:block;-webkit-tap-highlight-color:transparent}
+#cbPickList .cut-card.first{border-color:transparent}
+#cbPickList .cut-tag.rush{background:var(--red-50,#fee2e2);color:var(--red-600,#b91c1c)}
 .cut-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--gray-100)}
 .cut-row .cut-lbl{font-size:15px;font-weight:600;color:var(--gray-700);flex:1;line-height:1.3}
 .cut-row .cut-lbl small{display:block;font-size:12px;font-weight:500;color:var(--gray-500)}
@@ -811,6 +819,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
         <div class="lock-brand-sub">Panel Scan System</div>
       </div>
     </div>
+    <div id="lockOpening" role="status">Opening…</div>
     <div class="lock-title">Sign in</div>
     <div class="lock-sub">Enter your password to access the scanner.</div>
     <label class="f-label" for="pwInput">Password</label>
@@ -885,7 +894,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
-          <button class="tb-btn" id="bLock" aria-label="Lock">
+          <button class="tb-btn" id="bLock" aria-label="Lock" style="display:none">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
             </svg>
@@ -1424,7 +1433,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.7';
+const APP_VERSION='2026-12-09.9';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4103,6 +4112,21 @@ function cbMarkDone(uid){
 }
 // the picker: the Complete queue first, or what is typed
 function cbPickItem(b,meta){return '<button type="button" class="nq-item" data-b="'+esc(b)+'"><div class="nq-top"><span style="flex:1;min-width:0;overflow-wrap:anywhere">'+esc(b)+'</span><span class="nq-go" aria-hidden="true">&rsaquo;</span></div><div class="nq-meta">'+meta+'</div></button>';}
+// one batch card in the cutting list look (queue: v.position, v.left/total, v.before; search: no position)
+function cbCard(v,prev){
+  const pos=v.position||0,left=v.left!=null?v.left:(v.total-(v.done||0)),done=v.total-left,pct=v.total?Math.round(done/v.total*100):0;
+  const day=t=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t||'');return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString([],{month:'short',day:'numeric'}):'';};
+  const tag=v.priority==='Rush'?'<span class="cut-tag rush">Rush</span>':v.in_progress||(done>0&&left>0)?'<span class="cut-tag prog">Working</span>':left===0?'<span class="cut-tag done">Done</span>':'<span class="cut-tag new">New</span>';
+  const meta=[v.job_name,v.floor_or_work_order,v.target_finish?'Due '+day(v.target_finish):''].filter(Boolean).join(' \u00b7 ');
+  return '<button type="button" class="cut-card tap'+(pos===1?' first':'')+'" data-b="'+esc(v.batch)+'" aria-label="Scan batch '+esc(v.batch)+'">'
+    +(pos===1?'<div class="cut-first-lbl">Start first</div>':'')
+    +'<div class="cut-head" style="justify-content:flex-start">'+(pos?'<div class="cut-pos">'+pos+'</div>':'')
+    +'<div style="flex:1;min-width:0"><div class="cut-batch">'+esc(v.batch)+'</div>'+(meta?'<div class="cut-meta">'+esc(meta)+'</div>':'')+'</div>'+tag+'</div>'
+    +'<div class="cut-line"><span>Parts left here</span><span>'+left+' / '+v.total+'</span></div>'
+    +'<div class="cut-bar'+(left===0?' done':'')+'" style="margin:6px 0 0"><div style="width:'+pct+'%"></div></div>'
+    +(prev&&v.before!=null?'<div class="cut-line"><span>'+esc(prev)+'</span><span>'+(v.before>=v.total?'&#10003; '+v.total+' / '+v.total+' done':v.before+' / '+v.total)+'</span></div>':'')
+    +'</button>';
+}
 function cbBindPick(){$('cbPickList').querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>cbSelect(x.dataset.b));}
 async function cbOpenPick(){
   $('cbSearch').value='';$('cbPickList').innerHTML='';$('cbPickMsg').textContent='Loading the queue…';
@@ -4113,8 +4137,8 @@ async function cbOpenPick(){
     const j=await r.json().catch(()=>({}));
     if($('cbSearch').value.trim())return;
     if(!r.ok){$('cbPickMsg').textContent=j.error||'Could not load the queue - type the batch name.';return;}
-    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Queue - top = next:':'Nothing in the queue - type the batch name.';
-    $('cbPickList').innerHTML=(j.queue||[]).map(v=>cbPickItem(v.batch,'<b>'+v.left+'</b> of '+v.total+' parts left'+(v.job_name?' · '+esc(v.job_name):''))).join('');cbBindPick();
+    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Work in this order - #1 first. The office sets the order.':'Nothing in the queue - type the batch name.';
+    $('cbPickList').innerHTML=(j.queue||[]).map((v,i)=>cbCard(Object.assign({position:i+1},v),j.prev)).join('');cbBindPick();
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 }
 let cbSearchT=null;
@@ -4125,7 +4149,7 @@ $('cbSearch').addEventListener('input',()=>{clearTimeout(cbSearchT);cbSearchT=se
     const j=await r.json().catch(()=>({}));if($('cbSearch').value.trim()!==q)return;
     const list=j.batches||[];
     $('cbPickMsg').textContent=list.length?'':'No batch with "'+q+'" in its name.';
-    $('cbPickList').innerHTML=list.map(v=>cbPickItem(v.batch,'<b>'+(v.total-v.done)+'</b> of '+v.total+' parts left here')).join('');cbBindPick();
+    $('cbPickList').innerHTML=list.map(v=>cbCard({batch:v.batch,total:v.total,done:v.done})).join('');cbBindPick();
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 },350);});
 $('cbPickClose').onclick=()=>modal('mCbPick',false);
@@ -5283,8 +5307,9 @@ async function tryUnlock(){
   }
 }
 function checkAuth(){
-  const l=lsGet(LS.login);
-  (l&&l.exp>Date.now())?enterScanScreen():show('scrLock');
+  // no password any more (Jay 2026-12-09): the opening page, then straight to this phone's page
+  show('scrLock');
+  setTimeout(()=>{try{lsSet(LS.login,{exp:Date.now()+LOGIN_TTL_MS});}catch(e){}enterScanScreen();},700);
 }
 // Cheap Android WebViews reload unexpectedly mid-job - only the active
 // batch's *identifier* is persisted (never scan history or position),
