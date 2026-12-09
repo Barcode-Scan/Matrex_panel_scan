@@ -1438,7 +1438,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.14';
+const APP_VERSION='2026-12-09.15';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2572,7 +2572,7 @@ async function runWithDevice(deviceId){
       }else if(error)rescueSeen(error);
       // NotFoundException fires every frame with no barcode visible - normal, not counted.
     });
-    startNativeDetect(previewElem);
+    startNativeDetect(previewElem);startStillWatch(previewElem);
     $('camStatus').classList.add('gone');
     setEngine('Scanning…','scanning');
     // Camera just came on for a fresh scan session - on a Bending phone,
@@ -2644,7 +2644,7 @@ function rescueSeen(error){
   const now=Date.now();rescueFails=rescueFails.filter(t=>now-t<3000);rescueFails.push(now);
   if(rescueFails.length>=4&&!rescueBusy&&now-rescueLast>8000&&now-lastScanTime>3000)autoRescue();
 }
-async function autoRescue(){
+async function autoRescue(still){
   const v=$('cam');
   if(!v||v.readyState<2||!v.videoWidth||!cfg.url||!navigator.onLine||serverDown)return;
   if(hoMode||dwgMode||document.body.classList.contains('dlv-scan')||document.querySelector('.mbg.on'))return;
@@ -2657,19 +2657,46 @@ async function autoRescue(){
     const img=c.toDataURL('image/jpeg',0.9);
     setEngine('Hard to read - reading the printed code\u2026','');
     const r=await fetch(cfg.url+'/parts/label-read',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({device_id:deviceId,device:cfg.dev,auto:true,image:img,batch:dir?dirBatch:(isBatchPickStage()&&cbState()?cbState().batch:undefined),stage_number:!dir&&cfg.stageNumber!=null?cfg.stageNumber:undefined})});
+      body:JSON.stringify({device_id:deviceId,device:cfg.dev,auto:true,still:!!still,image:img,batch:dir?dirBatch:(isBatchPickStage()&&cbState()?cbState().batch:undefined),stage_number:!dir&&cfg.stageNumber!=null?cfg.stageNumber:undefined})});
     const j=await r.json().catch(()=>({}));
     setEngine('Scanning\u2026','scanning');
     if(!r.ok||document.querySelector('.mbg.on'))return;
     if(j.code){const raw=shouldAcceptScan(j.code.unique_id,Date.now());if(!raw)return;noteScanActivity();dir?handleDirectedRaw(raw):handleRaw(raw,'SCAN');return;}
     if(j.status==='MATCH'&&j.suggestions&&j.suggestions.length){openLabelRead(dir?'dir':'scan');lrPhotoData=img;lrShow(j);return;}
+    if(still)return; // held still but no label words read (a wall, a drawing): say nothing
     showFlash('bad','Label hard to read - hold it flat and a little closer, or tap Damaged label? Read it');
   }catch(e){setEngine('Scanning\u2026','scanning');}
   finally{rescueBusy=false;}
 }
 
+// -- LABEL HELD STILL, NOTHING SCANNED (Jay 2026-12-09: "if the label is not scanned for more than one second, take the
+// picture in the background and send it to the system to confirm the scan"). 4 times a second the camera picture is
+// shrunk to 40 x 30 and compared with the one before. When it has held still for 1.5 s, nothing was read in that time,
+// and it looks like something with print on it (not a blank wall or a dark room), one picture goes to the server -
+// the same automatic read as above: only the full printed code scans by itself. Once per still view: the camera has
+// to move again before another picture goes; never more than one every 5 s.
+const STILL_MS=1500,STILL_DIFF=8,STILL_SD=25;
+let stillT=null,stillPrev=null,stillSince=0,stillUsed=false;
+function startStillWatch(v){
+  stopStillWatch();stillSince=Date.now();
+  const c=document.createElement('canvas');c.width=40;c.height=30;const g=c.getContext('2d',{willReadFrequently:true});
+  stillT=setInterval(()=>{try{
+    if(!controls||document.hidden||!v.videoWidth||v.readyState<2)return;
+    g.drawImage(v,0,0,40,30);const d=g.getImageData(0,0,40,30).data,n=1200,cur=new Uint8Array(n);let sum=0,sq=0;
+    for(let i=0;i<n;i++){const y=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;cur[i]=y;sum+=y;sq+=y*y;}
+    const now=Date.now(),mean=sum/n,sd=Math.sqrt(Math.max(0,sq/n-mean*mean));
+    let diff=255;if(stillPrev){diff=0;for(let i=0;i<n;i++)diff+=Math.abs(cur[i]-stillPrev[i]);diff/=n;}
+    stillPrev=cur;
+    if(diff>STILL_DIFF){stillSince=now;stillUsed=false;return;} // moving
+    if(stillUsed||sd<STILL_SD||mean<40)return;
+    const seen=Math.max(lastScanTime,lastScanSeen);
+    if(now-stillSince>=STILL_MS&&now-seen>=STILL_MS&&stillSince>seen&&!rescueBusy&&now-rescueLast>5000){stillUsed=true;autoRescue(true);}
+  }catch(e){}},250);
+}
+function stopStillWatch(){if(stillT){clearInterval(stillT);stillT=null;}stillPrev=null;}
+
 function stopScanner(){
-  stopNativeDetect();
+  stopNativeDetect();stopStillWatch();
   if(controls){try{controls.stop();}catch(e){}controls=null;}
   if(wakeLock){try{wakeLock.release();}catch(e){}wakeLock=null;}
   stopIdleWakeWatch();
