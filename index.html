@@ -1177,6 +1177,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       <div class="s-card-body">
         <p>Leave blank to work phone-only. Add the server URL when IT is ready. The CSV uploads automatically once a day (midnight), or any time with the Upload button.</p>
         <div class="fg"><label class="fg-label" for="setUrl">Receiver URL</label><input class="fg-input" id="setUrl" inputmode="url" autocapitalize="off" placeholder="https://scan.matrexwindow.com"></div>
+        <div class="f-hint" id="urlLockNote" style="display:none;margin-bottom:10px;font-weight:600">Kept once the phone is connected - an Admin changes it on the dashboard (Passwords tab).</div>
         <div class="f-hint" id="urlMixedWarn" style="display:none;color:var(--amber-700);margin-bottom:14px">⚠ This app loads over HTTPS, so browsers block plain <code>http://</code> requests to your receiver (even on your local WiFi). Ask IT for an <code>https://</code> receiver URL, or scans will only save to the phone.</div>
         <div class="fg"><label class="fg-label" for="setDev">Device name</label><input class="fg-input" id="setDev" autocapitalize="characters" placeholder="e.g. PHONE-DARPIT"></div>
         <div class="fg"><label class="fg-label" for="setStage">Production stage (optional)</label><select class="fg-input" id="setStage"><option value="">No stage — single scan (classic)</option></select></div>
@@ -1413,7 +1414,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.1';
+const APP_VERSION='2026-12-09.2';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1572,11 +1573,27 @@ function applyStageLock(s){
   try{refreshStagePill();}catch(e){}
   return true;
 }
+// RECEIVER URL LOCK (Jay 2026-12-09): once the phone is connected (approved) its Receiver URL is kept like a locked
+// stage; an Admin changes it on the dashboard (Passwords > Phones). The phone moves only after the new address answers.
+const LS_URL_LOCK='mx_url_lock',LS_URL_SET='mx_url_set';
+function urlLocked(){return!!(lsGet(LS_URL_LOCK)&&cfg.url);}
+function applyUrlLockUi(){const i=$('setUrl'),n=$('urlLockNote'),on=urlLocked();if(!i)return;i.disabled=on;if(on)i.value=cfg.url;if(n)n.style.display=on?'':'none';}
+let urlMoving=false;
+async function applyPushedUrl(s){
+  const u=s&&s.url?String(s.url).trim().replace(/\/+$/,''):'';
+  if(!u||u===cfg.url||urlMoving||!/^https?:\/\/[^\s]+$/i.test(u))return;
+  urlMoving=true;
+  try{
+    const r=await fetch(u+'/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)return;
+    cfg.url=u;lsSet(LS.cfg,cfg);lsSet(LS_URL_SET,u);applyUrlLockUi();showFlash('ok','Receiver URL set by the office');registerDevice();
+  }catch(e){}finally{urlMoving=false;}
+}
 // settings an Admin sent this phone: applied once (settings_at), then the server is told
 function phoneFromServer(j){
   if(!j)return;
   if(j.pw)lsSet(LS_PW,j.pw);
   const moved=applyStageLock(j.settings);
+  applyPushedUrl(j.settings);
   if(!j.settings||!j.settings_at||j.settings_at===lsGet(LS_SET_AT)){if(moved){showFlash('ok','Stage set by the office');registerDevice();}return;}
   const s=j.settings;
   if(s.device_name)cfg.dev=s.device_name;
@@ -1591,8 +1608,8 @@ function phoneFromServer(j){
 function registerDevice(url){
   const target=url||cfg.url;
   if(!target)return Promise.resolve('UNKNOWN');
-  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION,settings_applied:lsGet(LS_SET_AT)||undefined,stage_number:cfg.stageNumber==null?null:cfg.stageNumber})})
-    .then(r=>r.json()).then(j=>{deviceStatus=j.status||'UNKNOWN';if(deviceStatus==='APPROVED'&&target===cfg.url)refreshAwayKey();if(target===cfg.url)phoneFromServer(j);return deviceStatus;})
+  return fetch(target+'/devices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,device_name:cfg.dev,app_version:APP_VERSION,settings_applied:lsGet(LS_SET_AT)||undefined,stage_number:cfg.stageNumber==null?null:cfg.stageNumber,receiver_url:target})})
+    .then(r=>r.json()).then(j=>{deviceStatus=j.status||'UNKNOWN';if(deviceStatus==='APPROVED'&&target===cfg.url&&!lsGet(LS_URL_LOCK)){lsSet(LS_URL_LOCK,true);applyUrlLockUi();}if(deviceStatus==='APPROVED'&&target===cfg.url)refreshAwayKey();if(target===cfg.url)phoneFromServer(j);return deviceStatus;})
     .catch(()=>{deviceStatus='UNKNOWN';return deviceStatus;});
 }
 // ── MULTI-STAGE SCANNING — a phone's stage is a local setting (same as
@@ -1632,7 +1649,7 @@ async function loadStageOptions(){
     }else sel.innerHTML=classicOpt+(prevValue?`<option value="${prevValue}">Stage ${prevValue} (offline — name unavailable)</option>`:'');
   }
   sel.value=prevValue;
-  applyStageLockUi();
+  applyStageLockUi();applyUrlLockUi();
   refreshStagePill();
 }
 // Shows/hides the Stage pill on the main scan screen (right next to the
@@ -3093,7 +3110,7 @@ async function trySettingsAuth(){
     setTimeout(()=>{$('setAuthErr').classList.remove('on');},3000);
   }
 }
-$('bSettings').onclick=()=>{$('setAuthPw').value='';$('setAuthPw').type='password';$('setAuthErr').classList.remove('on');modal('mSettingsAuth',true);$('setAuthPw').focus();};
+$('bSettings').onclick=()=>openSettingsScreen(); // no Settings password (Jay 2026-12-09) - the stage and Receiver URL set by the office stay locked
 $('setAuthEye').onclick=()=>{const i=$('setAuthPw');i.type=i.type==='password'?'text':'password';};
 $('setAuthOk').onclick=trySettingsAuth;
 $('setAuthPw').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();trySettingsAuth();}});
@@ -3101,7 +3118,7 @@ $('setAuthCancel').onclick=()=>modal('mSettingsAuth',false);
 $('bBackSettings').onclick=()=>{if(isCuttingStage()){openCuttingScreen();return;}show('scrScan');startScanner();};
 function validUrl(u){return /^https?:\/\/[^\s]+$/i.test(u);}
 $('bSaveSet').onclick=async()=>{
-  const u=$('setUrl').value.trim().replace(/\/+$/,'');
+  const u=urlLocked()?cfg.url:$('setUrl').value.trim().replace(/\/+$/,''); // a kept Receiver URL stays
   if(u&&!validUrl(u)){showFlash('bad','Receiver URL must start with http:// or https://');return;}
   const prefix=$('setFilePrefix').value.trim().replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'_');
   const lk=stageLock(),stageVal=lk?(lk.stage==null?'':String(lk.stage)):$('setStage').value; // a locked stage stays
@@ -4130,6 +4147,7 @@ $('cbDmgOk').onclick=()=>cbDmgSend(cbDmgPart,false);
 // (in the shop the same server, with a trusted certificate) - only after that address answers, so nothing breaks.
 const MX_MAIN='https://scan.matrexwindow.com';
 async function mxMoveToMain(){
+  if(lsGet(LS_URL_SET))return; // the office set this phone's address - keep it
   if(!cfg.url||!/^https?:\/\/192\.168\.20\.15(:(443|8765))?\/?$/i.test(String(cfg.url).trim()))return;
   try{
     const r=await fetch(MX_MAIN+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)return;
