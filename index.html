@@ -73,6 +73,14 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
   letter-spacing:-.011em;
   -webkit-font-smoothing:antialiased;overscroll-behavior:none}
 .screen{display:none;flex-direction:column;min-height:100%}
+/* pull down to refresh (Jay 2026-12-09) */
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) - 52px);z-index:90;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--white);color:var(--blue-600);box-shadow:var(--shadow-lg);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;will-change:transform}
+#ptr svg{transition:transform .15s}
+#ptr.ready svg{transform:rotate(180deg)}
+#ptr.go svg{animation:ptrSpin .8s linear infinite}
+#ptrTxt{position:absolute;top:46px;white-space:nowrap;font-size:13px;font-weight:700;color:var(--gray-700);background:var(--white);padding:3px 10px;border-radius:var(--pill);box-shadow:var(--shadow-sm)}
+@keyframes ptrSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ptr.go svg{animation:none}}
 .screen.on{display:flex}
 .page{padding:16px;max-width:480px;margin:0 auto;width:100%;flex:1}
 
@@ -1416,7 +1424,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.4';
+const APP_VERSION='2026-12-09.5';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -5425,6 +5433,41 @@ if(cfg.url){registerDevice();reconcileUnverified();}
 // picks up passwords / settings an Admin changed when the app comes back to the front (at most every 2 min)
 let lastCheckIn=Date.now();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg.url&&Date.now()-lastCheckIn>120000){lastCheckIn=Date.now();registerDevice();}});
+// PULL DOWN TO REFRESH (Jay 2026-12-09): at the very top of a screen, drag down and let go - the app reloads
+// (the same screen comes back; scans are saved on the phone). Not inside a popup, a list scrolled down or a slider.
+(function(){
+  const el=document.createElement('div');el.id='ptr';el.setAttribute('aria-hidden','true');
+  el.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span id="ptrTxt"></span>';
+  document.body.appendChild(el);
+  const NEED=90,MAX=140;let y0=null,dy=0,busy=false;
+  const atTop=t=>{
+    if((document.scrollingElement||document.documentElement).scrollTop>0)return false;
+    for(let n=t;n&&n!==document.body;n=n.parentElement){if(n.scrollTop>0)return false;}
+    return true;
+  };
+  const paint=()=>{const d=Math.min(dy,MAX);el.style.transform='translateY('+(d*0.9)+'px)';el.style.opacity=Math.min(1,d/50);
+    el.classList.toggle('ready',dy>=NEED);$('ptrTxt').textContent=busy?'Refreshing\u2026':dy>=NEED?'Release to refresh':'Pull to refresh';};
+  const reset=()=>{y0=null;dy=0;el.style.transition='transform .2s,opacity .2s';el.style.transform='';el.style.opacity=0;el.classList.remove('ready');setTimeout(()=>{el.style.transition='';},220);};
+  document.addEventListener('touchstart',e=>{
+    if(busy||e.touches.length!==1||document.querySelector('.mbg.on')){y0=null;return;}
+    const t=e.target;if(t.closest&&t.closest('input,select,textarea,video,#cambox')){y0=null;return;}
+    if(!atTop(t)){y0=null;return;}
+    y0=e.touches[0].clientY;dy=0;
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(y0==null||busy)return;
+    dy=e.touches[0].clientY-y0;
+    if(dy<=0){if(dy<-10)y0=null;el.style.opacity=0;return;}
+    paint();
+  },{passive:true});
+  const end=()=>{
+    if(y0==null||busy)return;
+    if(dy>=NEED){busy=true;el.classList.add('go');el.classList.remove('ready');paint();try{saveScans();}catch(e){}setTimeout(()=>location.reload(),250);}
+    else reset();
+  };
+  document.addEventListener('touchend',end,{passive:true});
+  document.addEventListener('touchcancel',()=>{if(!busy)reset();},{passive:true});
+})();
 </script>
 </body>
 </html>
