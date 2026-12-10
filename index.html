@@ -135,6 +135,11 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .cb-dmg{flex:none;border:1px solid var(--amber-700);color:var(--amber-700);background:var(--amber-50);border-radius:var(--pill);padding:4px 10px;font-size:12px;font-weight:600;min-height:32px}
 .cb-row.done .t{color:var(--gray-500)}
 .cb-ok{flex:none;font-size:12px;font-weight:700;color:var(--green-700);background:var(--green-50);border-radius:var(--pill);padding:4px 10px}
+.cb-find{flex:none;width:44px;height:44px;border:2px solid transparent;border-radius:50%;background:var(--blue-50);color:var(--blue-600);display:flex;align-items:center;justify-content:center;padding:0}
+.cb-find[aria-expanded="true"]{border-color:var(--blue-600)}
+.cb-q{display:flex;gap:8px;margin-top:8px}
+.cb-q input{flex:1;min-width:0;font-size:16px;font-family:inherit;padding:10px 12px;border:1px solid var(--gray-300);border-radius:12px;background:var(--white);color:var(--gray-900)}
+.cb-none{font-size:15px;color:var(--gray-700);padding:12px 0}
 .cb-all{font-size:16px;font-weight:600;color:var(--green-700);background:var(--green-50);border-radius:12px;padding:12px;margin-top:8px}
 .lock-foot{font-size:12px;color:var(--gray-300);text-align:center;margin-top:32px}
 
@@ -985,8 +990,9 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <!-- Complete: one batch at a time (Jay 2026-12-07) - pick the batch, its parts not scanned yet are listed here;
          a part whose label is damaged is marked by hand from this list, with a photo of the label -->
     <div class="cb-box" id="cbBox" style="display:none">
-      <div class="cb-head"><span class="cb-l">BATCH</span><span class="cb-name" id="cbName">None picked</span></div>
+      <div class="cb-head"><span class="cb-l">BATCH</span><span class="cb-name" id="cbName">None picked</span><button type="button" class="cb-find" id="cbFind" aria-label="Find a part in this batch" aria-expanded="false" onclick="cbToggleFind()" style="display:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button></div>
       <div class="cb-prog" id="cbProg"></div>
+      <div class="cb-q" id="cbQ" style="display:none"><input id="cbQIn" type="search" enterkeyhint="search" autocomplete="off" placeholder="Tag, No., size or type" aria-label="Find a part in this batch" oninput="cbQ=this.value.trim();cbRender()"><button type="button" class="cb-chg" onclick="cbToggleFind(false)">Clear</button></div>
       <div class="cb-list" id="cbList" role="list"></div>
     </div>
     <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12); tapping a batch picks it to scan (Jay 2026-12-08: "use the Next in queue button") -->
@@ -1441,7 +1447,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-09.17';
+const APP_VERSION='2026-12-10.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4111,7 +4117,17 @@ function lrShow(j){
 // - the parts of the batch not scanned here yet are listed under the camera and go as they are scanned;
 // - a damaged label is marked from that list only, with its photo (saved on the server, read to check it is that part).
 const LS_CB='mx_cbatch',LS_CB_PARTS='mx_cbatch_parts';
-let cbParts=null,cbReloadT=null;
+let cbParts=null,cbReloadT=null,cbQ='',cbQBatch='';
+// search the batch list (Jay 2026-12-10: "just in case it's hard to scan and they have to use the damaged label command"):
+// every word must match the tag, size, type, colour or ID; "no 3" / "no.3" / "#3" means the black-tab No. exactly
+function cbMatch(p){if(!cbQ)return true;
+  const words=cbQ.toLowerCase().replace(/\b(no\.?|#)\s+(\d)/g,'$1$2').split(/\s+/).filter(Boolean);
+  const hay=[p.tag,p.unique_id,p.size,p.part_type,p.colour].filter(Boolean).join(' ').toLowerCase();
+  return words.every(w=>{const m=w.match(/^(?:no\.?|#)(\d+)$/);return m?String(p.sheet_no||'')===m[1]:hay.includes(w);});}
+function cbToggleFind(open){const q=$('cbQ'),btn=$('cbFind');if(!q||!btn)return;
+  if(open===undefined)open=q.style.display==='none';
+  q.style.display=open?'':'none';btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open){$('cbQIn').focus();}else{$('cbQIn').value='';cbQ='';cbRender();}}
 function cbState(){const c=lsGet(LS_CB);return c&&c.batch&&c.stage===cfg.stageNumber?c:null;}
 function cbRefresh(){
   const box=$('cbBox');if(!box)return;
@@ -4125,15 +4141,19 @@ function cbRefresh(){
 function cbRender(){
   const c=cbState(),list=$('cbList');if(!list)return;
   $('cbName').textContent=c?c.batch:'None picked';
+  if($('cbFind'))$('cbFind').style.display=c?'':'none';
+  if((c?c.batch:'')!==cbQBatch){cbQBatch=c?c.batch:'';cbQ='';if($('cbQIn'))$('cbQIn').value='';if($('cbQ'))$('cbQ').style.display='none';if($('cbFind'))$('cbFind').setAttribute('aria-expanded','false');}
   if(!c){$('cbProg').textContent='Tap Next in queue to pick the batch.';list.innerHTML='';return;}
   if(!cbParts){$('cbProg').textContent='Loading the parts…';list.innerHTML='';return;}
   const left=cbParts.filter(p=>!p.done),done=cbParts.length-left.length;
   $('cbProg').innerHTML='<b>'+done+'</b> of '+cbParts.length+' scanned · '+left.length+' left';
-  const doneRows=cbParts.filter(p=>p.done).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
+  const doneRows=cbParts.filter(p=>p.done&&cbMatch(p)).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
     +'<span class="cb-ok">&#10003; Scanned</span></div>').join(''); // scanned ones too, under the ones left (Jay 2026-12-08)
   if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned'+(isCompleteStage()?' - the batch is ready for its packing slip.':' at this stage.')+'</div>'+doneRows;return;}
-  list.innerHTML=left.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
+  const shown=left.filter(cbMatch);
+  if(cbQ)$('cbProg').innerHTML+=' · showing '+(shown.length+cbParts.filter(p=>p.done&&cbMatch(p)).length);
+  list.innerHTML=(cbQ&&!shown.length&&!doneRows?'<div class="cb-none">No part matches "'+esc(cbQ)+'"</div>':'')+shown.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
     +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('')+doneRows;
   list.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const p=cbParts.find(x=>x.unique_id===b.dataset.u);if(p)cbDamaged(p,null);});
