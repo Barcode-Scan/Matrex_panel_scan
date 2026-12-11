@@ -142,6 +142,26 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .cb-none{font-size:15px;color:var(--gray-700);padding:12px 0}
 .cb-all{font-size:16px;font-weight:600;color:var(--green-700);background:var(--green-50);border-radius:12px;padding:12px;margin-top:8px}
 .lock-foot{font-size:12px;color:var(--gray-300);text-align:center;margin-top:32px}
+/* OPENING SCREEN (Jay 2026-12-11: "use the full page for the branding"): full-page splash, the curtain-wall panel grid behind */
+#scrLock.screen{padding:0;background:radial-gradient(90% 55% at 50% 44%,rgba(0,113,227,.13) 0%,rgba(0,113,227,0) 62%),linear-gradient(180deg,#FBFBFD 0%,#EEF1F6 100%)}
+:root.dark #scrLock.screen{background:radial-gradient(90% 55% at 50% 44%,rgba(59,158,255,.24) 0%,rgba(59,158,255,0) 62%),linear-gradient(180deg,#0B0F17 0%,#000 100%)}
+.splash{flex:1;width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 28px)}
+.splash::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(0,113,227,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,113,227,.09) 1px,transparent 1px);background-size:46px 92px;background-position:center;-webkit-mask-image:radial-gradient(75% 55% at 50% 45%,#000 0%,transparent 78%);mask-image:radial-gradient(75% 55% at 50% 45%,#000 0%,transparent 78%)}
+:root.dark .splash::before{background-image:linear-gradient(rgba(59,158,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(59,158,255,.12) 1px,transparent 1px)}
+.splash-mid{position:relative;margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.splash-logo{width:116px;height:116px;border-radius:32px;display:flex;align-items:center;justify-content:center;background:linear-gradient(155deg,#FFFFFF 0%,#E6F0FD 100%);box-shadow:0 24px 56px -14px rgba(0,113,227,.45),0 2px 6px rgba(0,0,0,.06),inset 0 0 0 1px rgba(0,113,227,.12);animation:splIn .5s cubic-bezier(.2,.8,.2,1) both}
+:root.dark .splash-logo{background:linear-gradient(155deg,#1C1C1E 0%,#0E2036 100%);box-shadow:0 24px 64px -10px rgba(59,158,255,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+.splash-logo svg *{stroke:var(--blue-600)}
+.splash-name{margin-top:30px;font-size:42px;font-weight:800;letter-spacing:.3em;padding-left:.3em;line-height:1;color:var(--gray-900);animation:splIn .5s .08s cubic-bezier(.2,.8,.2,1) both}
+.splash-sub{margin-top:12px;font-size:14px;font-weight:600;letter-spacing:.22em;padding-left:.22em;text-transform:uppercase;color:var(--blue-600);animation:splIn .5s .14s cubic-bezier(.2,.8,.2,1) both}
+.splash-bar{margin-top:44px;width:168px;height:4px;border-radius:4px;background:rgba(0,113,227,.14);overflow:hidden;animation:splIn .5s .2s both}
+.splash-bar span{display:block;width:40%;height:100%;border-radius:4px;background:var(--blue-600);animation:splBar 1.2s ease-in-out infinite}
+#scrLock #lockOpening{margin:14px 0 0;font-size:15px;font-weight:600;color:var(--gray-500)}
+.splash-foot{position:relative;text-align:center;font-size:13px;line-height:1.55;color:var(--gray-500)}
+.splash-foot b{display:block;color:var(--gray-700);font-weight:600;letter-spacing:.02em}
+@keyframes splIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes splBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.splash-logo,.splash-name,.splash-sub,.splash-bar{animation:none}.splash-bar span{animation-duration:2.4s}}
 
 /* TOPBAR */
 .topbar{background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.06);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:68px;position:sticky;top:0;z-index:20}
@@ -816,20 +836,22 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
 <!-- LOCK -->
 <div class="screen on" id="scrLock">
-  <div class="lock-wrap" style="margin:auto">
-    <div class="lock-logo-row">
-      <div class="lock-logo-box">
-        <svg width="30" height="30" viewBox="0 0 200 200" fill="none">
+  <div class="splash">
+    <div class="splash-mid">
+      <div class="splash-logo">
+        <svg width="64" height="64" viewBox="0 0 200 200" fill="none" aria-hidden="true">
           <rect x="30" y="30" width="140" height="140" rx="6" transform="rotate(45 100 100)" stroke="#0071E3" stroke-width="10" fill="none"/>
           <path d="M55 145L55 70L100 115L145 70L145 145" stroke="#0071E3" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         </svg>
       </div>
-      <div>
-        <div class="lock-brand">MATREX</div>
-        <div class="lock-brand-sub">Panel Scan System</div>
-      </div>
+      <div class="splash-name">MATREX</div>
+      <div class="splash-sub">Panel Scan System</div>
+      <div class="splash-bar" aria-hidden="true"><span></span></div>
+      <div id="lockOpening" role="status">Opening…</div>
     </div>
-    <div id="lockOpening" role="status">Opening…</div>
+    <div class="splash-foot"><b>Matrex Window Systems</b>Internal use only &middot; <span id="splashVer"></span></div>
+  </div>
+  <div class="lock-wrap" style="display:none">
     <div class="lock-title">Sign in</div>
     <div class="lock-sub">Enter your password to access the scanner.</div>
     <label class="f-label" for="pwInput">Password</label>
@@ -844,7 +866,6 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <div class="f-hint">Tap the eye icon if you cannot see what you typed</div>
     <button class="btn-sign" id="pwBtn">Sign In</button>
     <div class="err-box" id="pwErr"></div>
-    <div class="lock-foot">Matrex Window Systems &copy; Internal Use Only</div>
   </div>
 </div>
 
@@ -1447,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.2';
+const APP_VERSION='2026-12-11.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
