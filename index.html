@@ -1468,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-11.5';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -5479,7 +5479,8 @@ async function tryUnlock(){
 function checkAuth(){
   // no password any more (Jay 2026-12-09): the opening page, then straight to this phone's page
   show('scrLock');
-  setTimeout(()=>{try{lsSet(LS.login,{exp:Date.now()+LOGIN_TTL_MS});}catch(e){}enterScanScreen();},700);
+  // the brand page stays 1.6 s on every start and refresh (Jay 2026-12-11: "I need this when I start the app as well")
+  setTimeout(()=>{try{lsSet(LS.login,{exp:Date.now()+LOGIN_TTL_MS});}catch(e){}enterScanScreen();},1600);
 }
 // Cheap Android WebViews reload unexpectedly mid-job - only the active
 // batch's *identifier* is persisted (never scan history or position),
