@@ -1447,7 +1447,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-10.2';
+const APP_VERSION='2026-12-11.1';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4466,7 +4466,7 @@ setInterval(()=>{if(cutView==='list'&&$('scrCutting').classList.contains('on')&&
 
 function openCuttingScreen(){
   stopScanner();
-  cutFromToday=false;cutView='list';cutCurrent=null;cutMsg=null;
+  cutFromToday=false;cutAddDay='';cutView='list';cutCurrent=null;cutMsg=null;
   $('cutTitle').textContent='Cutting Log';$('cutSub').textContent='Pick a batch';
   $('cutSearchWrap').style.display='';$('cutSearchInp').value='';
   $('bBackCutting').style.visibility=isCuttingStage()?'hidden':'visible';
@@ -4522,7 +4522,8 @@ function renderCutList(){
   if(isCuttingStage()&&!ovnCheckedToday()&&new Date().getHours()>=5)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
   const ovTonight=[...new Set(ovnRuns.map(r=>r.batch))];
   if(ovTonight.length)h+='<div class="cut-msg ok"><b>Running overnight:</b> '+ovTonight.map(esc).join(', ')+' - log what it cut when the morning shift starts.</div>';
-  h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; Cut sheet log</span><span aria-hidden="true">&#8250;</span></button>';
+  if(cutAddDay)h+='<div class="cut-msg warn"><b>Adding a forgotten cut to '+esc(cutDayName(cutAddDay))+'.</b> Pick the batch that was cut that day. <button type="button" class="cut-clear" onclick="cutAddCancel()" style="margin-left:6px">Cancel</button></div>';
+  else h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; Cut sheet log</span><span aria-hidden="true">&#8250;</span></button>';
   h+='<label class="cut-check" style="border-top:none;padding-top:0"><input type="checkbox" '+(cutShowAll?'checked':'')+' onchange="cutShowAll=this.checked;loadCutBatches()"> Show finished batches too</label>';
   if(filtered)h+='<div class="cut-order-note"><b>Showing '+list.length+' of '+cutBatches.length+' batches</b></div>';
   if(list.some(b=>b.queue_position))h+='<div class="cut-order-note">Cut in this order - #1 first. The office sets the order; it updates by itself.</div>';
@@ -4540,6 +4541,7 @@ function renderCutList(){
   $('cutContent').innerHTML=h;
 }
 function openCutBatch(batch){
+  if(cutAddDay)cutFromToday=true; // Back returns to that day's log
   cutView='detail';cutMsg=null;cutOpenLines=new Set();
   $('bBackCutting').style.visibility='visible';
   $('cutSearchWrap').style.display='none';
@@ -4549,10 +4551,16 @@ function openCutBatch(batch){
 }
 // WHAT WAS CUT (Jay 2026-12-09): every cutting entry of a day, batch by batch, to check against what was really
 // cut. Tap a batch = its normal Cutting Log, to add what is missing; Back comes here again. Up to 7 days back.
-let cutDay='',cutFromToday=false;
+let cutDay='',cutFromToday=false,cutAddDay=''; // cutAddDay: a cut forgotten on that day is logged ON that day (Jay 2026-12-11)
+function cutAddingPast(){return !!cutAddDay&&cutAddDay<cutYmd(new Date());}
+function cutAddToDay(){cutAddDay=cutDay;cutView='list';cutCurrent=null;cutMsg=null;cutFromToday=false;
+  $('cutTitle').textContent='Add to '+cutDayName(cutDay);$('cutSub').textContent='Pick the batch that was cut';
+  $('cutSearchWrap').style.display='';$('cutSearchInp').value='';$('bBackCutting').style.visibility='visible';cutShowAll=true;
+  $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading batches&hellip;</div></div>';loadCutBatches();}
+function cutAddCancel(){const d=cutAddDay;cutAddDay='';openCutToday(d);}
 function cutDayName(d){return d===cutYmd(new Date())?'Today':new Date(d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}
 function openCutToday(day){
-  cutView='today';cutMsg=null;cutFromToday=false;cutDay=day||cutYmd(new Date());
+  cutAddDay='';cutView='today';cutMsg=null;cutFromToday=false;cutDay=day||cutYmd(new Date());
   $('bBackCutting').style.visibility='visible';$('cutSearchWrap').style.display='none';
   $('cutTitle').textContent='Cut sheet log';$('cutSub').textContent=cutDayName(cutDay);
   $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading&hellip;</div></div>';
@@ -4566,7 +4574,7 @@ async function loadCutToday(){
 }
 function renderCutToday(d){
   const today=cutYmd(new Date()),min=cutYmd(new Date(Date.now()-7*864e5)),t=d.totals||{};
-  const when=e=>e.overnight?'Overnight':new Date(e.cut_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  const when=e=>e.overnight?'Overnight':e.added_later?'Added later':new Date(e.cut_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
   let h='<div class="cut-day"><button type="button" class="cut-clear" aria-label="Day before"'+(cutDay<=min?' disabled':'')+' onclick="cutDayShift(-1)">&#9664;</button><b>'+esc(cutDayName(cutDay))+'</b>'
     +'<button type="button" class="cut-clear" aria-label="Next day"'+(cutDay>=today?' disabled':'')+' onclick="cutDayShift(1)">&#9654;</button></div>';
   const q=cutQueue().filter(p=>cutYmd(new Date(p.cut_at||Date.now()))===cutDay);
@@ -4582,10 +4590,12 @@ function renderCutToday(d){
       +'<div class="cut-ent-h">Batch so far</div>'+b.lines.map(l=>'<div class="cut-line"><span>'+esc(l.material)+(l.finish?' &middot; '+esc(l.finish):'')+'</span><span>'+(l.done?'&#10003; ':'')+l.cut+' / '+cutQty(l.programmed)+' sheets</span></div>').join('')
       +'<div class="cut-ent-add">Add what is missing &#8250;</div></div>').join('');
   }
-  h+='<div class="cut-order-note">A batch that was cut but is not here? Go Back, pick it from the list and log it.</div>';
+  // Edit (Jay 2026-12-11): add a batch that was cut this day but never logged
+  h+='<button type="button" class="cut-today-btn" onclick="cutAddToDay()"><span>&#9998; Edit - add a batch to '+esc(cutDayName(cutDay))+'</span><span aria-hidden="true">&#8250;</span></button>';
+  h+='<div class="cut-order-note">Forgot to log a batch? Tap Edit, pick the batch and enter what was cut - it is saved on '+esc(cutDayName(cutDay))+'.</div>';
   $('cutContent').innerHTML=h;
 }
-function cutTodayOpen(batch){openCutBatch(batch);cutFromToday=true;}
+function cutTodayOpen(batch){cutAddDay=cutDay;openCutBatch(batch);cutFromToday=true;}
 async function loadCutBatch(batch,keepInputs){
   if(!batch)return;
   try{
@@ -4759,6 +4769,7 @@ function renderCutBatch(keepInputs){
   $('cutTitle').textContent=b.batch;
   $('cutSub').textContent=[b.job_name,b.floor_or_work_order].filter(Boolean).join(' · ')||'Cutting Log';
   let h='';
+  if(cutAddingPast())h+='<div class="cut-msg warn"><b>Saving on '+esc(cutDayName(cutAddDay))+'</b> - what you enter here goes in that day\'s log.</div>';
   if(cutMsg)h+='<div class="cut-msg '+cutMsg.kind+'">'+esc(cutMsg.text)+'</div>';
   const pending=cutQueue().filter(x=>x.batch===b.batch).length;
   if(pending)h+='<div class="cut-msg warn">'+pending+' save'+(pending===1?'':'s')+' for this batch '+(pending===1?'is':'are')+' waiting on this phone for a connection - not in the totals below yet.</div>';
@@ -4888,7 +4899,8 @@ async function saveCutting(){
   }
   if(!entries.length){cutMsg={kind:'err',text:'Nothing to save - enter sheets cut, damaged or offcuts, or tick "finished" on a material.'};renderCutBatch(true);return;}
   if(warn.length&&!confirm(warn.join('\n')+'\n\nSave anyway?'))return;
-  const payload={operator,batch:b.batch,cut_at:new Date().toISOString(),entries};
+  const payload={operator,batch:b.batch,cut_at:cutAddingPast()?new Date(cutAddDay+'T12:00:00').toISOString():new Date().toISOString(),entries};
+  if(cutAddingPast())payload.added_later=true; // a forgotten cut, saved on its day (Jay 2026-12-11)
   const btn=$('bCutSave');btn.disabled=true;btn.textContent='Saving…';
   const r=await cutPost(payload);
   const total=k=>entries.reduce((s,e)=>s+e[k],0);
@@ -4912,8 +4924,9 @@ $('bCuttingMain').onclick=openCuttingScreen;
 $('cutSearchInp').addEventListener('input',()=>{if(cutView==='list')renderCutList();});
 $('bBackCutting').onclick=()=>{
   if(cutView==='detail'&&cutFromToday){cutCurrent=null;openCutToday(cutDay);return;}
-  if(cutView==='detail'||cutView==='today'){
-    cutView='list';cutCurrent=null;cutMsg=null;cutFromToday=false;
+  if(cutView==='detail'||cutView==='today'||(cutView==='list'&&cutAddDay)){
+    if(cutView==='list'&&cutAddDay){cutAddCancel();return;}
+    cutView='list';cutCurrent=null;cutMsg=null;cutFromToday=false;cutAddDay='';
     $('cutTitle').textContent='Cutting Log';$('cutSub').textContent='Pick a batch';
     $('cutSearchWrap').style.display='';
     $('bBackCutting').style.visibility=isCuttingStage()?'hidden':'visible';
