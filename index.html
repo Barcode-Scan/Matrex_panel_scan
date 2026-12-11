@@ -1468,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.5';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-11.6';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2934,7 +2934,7 @@ async function handleScan(uniqueId,method,switched){
 
   const tMatch=Date.now();
   try{
-    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:(isMachineRequiredStage()&&cfg.machine)||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'||part.method==='DAMAGED'?part.method:undefined,only_batch:part.onlyBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
+    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,cut_check:true,machine:(isMachineRequiredStage()&&cfg.machine)||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'||part.method==='DAMAGED'?part.method:undefined,only_batch:part.onlyBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
     if(res.status===403){
       const j=await res.json().catch(()=>({}));
       deviceStatus=j.status||'UNKNOWN';
@@ -2946,6 +2946,8 @@ async function handleScan(uniqueId,method,switched){
     // the batch on screen is all scanned: a label from the next batch moves the list to it (Jay 2026-12-10)
     // a part from another batch moves the list to its batch and counts (Jay 2026-12-11: never ask to pick the batch); Complete: only once its batch is all scanned
     if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&!isCompleteStage()){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
+    // Deburring: the batch is not Cut in the Cut sheet log yet - not recorded, the cutting team logs it first (Jay 2026-12-11)
+    if(data.status==='NOT_CUT'){beep('err');showNotCut(data);return;}
     if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.'+(isCompleteStage()?' Tap Next in queue to change the batch.':''));return;}
     applyMatch(part,data);
     if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY'){if(isBatchPickStage()&&data.batch&&!cbState())cbAutoPick(data.batch,false,uniqueId);else cbMarkDone(uniqueId);}
@@ -4203,6 +4205,13 @@ async function cbSelect(batch){
   beep('ok');showFlash('ok','Scanning '+batch);
 }
 // No batch picked: the first part scanned picks its batch and shows its list (Jay 2026-12-10)
+const notCutShown={};
+function showNotCut(d){
+  const b=d.batch||'?',sh=d.sheets_programmed?d.sheets_cut+' of '+d.sheets_programmed+' sheets':d.sheets_cut+' sheets';
+  const why=d.cut_status==='in_progress'?'only partly cut in the Cut sheet log ('+sh+')':'not in the Cut sheet log yet - nothing cut';
+  showFlash('bad','NOT CUT YET - '+b+' is '+why+'. Ask the cutting team to log it, then scan again. Not recorded.');
+  if(Date.now()-(notCutShown[b]||0)>120000){notCutShown[b]=Date.now();setTimeout(()=>alert('Batch '+b+' is not cut yet\n\nThe Cut sheet log shows it '+why+'.\n\nAsk the cutting team to update the Cut sheet log for '+b+' before you start scanning it at Deburring. This part was NOT recorded.'),50);}
+}
 function cbAutoPick(batch,quietSwitch,uid){
   lsSet(LS_CB,{batch,stage:cfg.stageNumber});cbParts=null;cbRender();
   if(cfg.cskid&&cfg.cskid.batch!==batch)setSkid(null);
