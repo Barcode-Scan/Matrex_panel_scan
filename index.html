@@ -1468,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-11.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2909,6 +2909,8 @@ async function probeServer(){
 }
 const unverifiedCount=()=>scans.filter(s=>s.matchStatus==='UNVERIFIED').length;
 async function handleScan(uniqueId,method,switched){
+  // Complete: the batch MUST be picked before scanning (Jay 2026-12-11) - nothing is recorded until it is
+  if(isCompleteStage()&&!cbState()){beep('err');showFlash('bad','Pick the batch first - tap Next in queue');try{cbOpenPick();}catch(e){}return;}
   // Local guard against re-adding the identical ID twice in today's list
   // — only matters when we can't ask the server (phone-only mode or
   // offline); once online, the server's own MATCHED_ALREADY is the
@@ -2943,8 +2945,8 @@ async function handleScan(uniqueId,method,switched){
     const data=await res.json();
     // the batch on screen is all scanned: a label from the next batch moves the list to it (Jay 2026-12-10)
     // a part from another batch moves the list to its batch and counts (Jay 2026-12-11: never ask to pick the batch); Complete: only once its batch is all scanned
-    if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&(!isCompleteStage()||(cbParts&&cbParts.length&&cbParts.every(p=>p.done)))){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
-    if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.');return;}
+    if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&!isCompleteStage()){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
+    if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.'+(isCompleteStage()?' Tap Next in queue to change the batch.':''));return;}
     applyMatch(part,data);
     if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY'){if(isBatchPickStage()&&data.batch&&!cbState())cbAutoPick(data.batch,false,uniqueId);else cbMarkDone(uniqueId);}
     const ms=Date.now()-tMatch;if(ms>1500)diag('match_slow',uniqueId+' answered in '+ms+' ms');
