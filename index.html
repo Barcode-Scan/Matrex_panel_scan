@@ -1447,7 +1447,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.1';
+const APP_VERSION='2026-12-11.2';
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1787,7 +1787,7 @@ function refreshMachineButtons(){
   const row=$('machQuickRow');
   if(!row)return;
   renderMachineButtons();
-  row.style.display=isCompleteStage()?'none':''; // no Break Press at the Complete stage
+  row.style.display=isMachineRequiredStage()?'':'none'; // Break Press buttons only at Bending (Jay 2026-12-11: not at Deburring)
 }
 // ── MACHINE SELECTION NUDGE — two trigger points, both because someone
 // forgetting to tap a machine button is exactly what silently produces
@@ -1824,7 +1824,7 @@ let lastScannedBatch=null;
 // with no name (NOT_FOUND, or a part with no batch on record) never
 // counts as a "change", so it can't itself trigger or clear the nudge.
 function checkMachineNudgeOnBatchChange(batch){
-  if(!batch)return;
+  if(!batch||!isMachineRequiredStage())return;
   if(lastScannedBatch&&batch!==lastScannedBatch){
     nudgeMachineSelection('New batch — check you\'re on the correct machine');
   }
@@ -1870,7 +1870,7 @@ function refreshSkidRow(){
   const row=$('skidRow');if(!row)return;
   const on=isCompleteStage();
   row.style.display=on?'':'none';
-  const mr=$('machQuickRow');if(mr&&mr.innerHTML)mr.style.display=on?'none':'';
+  const mr=$('machQuickRow');if(mr&&mr.innerHTML)mr.style.display=isMachineRequiredStage()?'':'none';
   if(!on)return;
   const c=cfg.cskid;
   $('skidCurNum').textContent=c&&c.n?c.n:'1';
@@ -2784,7 +2784,7 @@ async function handleRaw(raw,method){
   if(isBatchPickStage()){ // every scanning stage (Jay 2026-12-09)
     const c=cbState();
     // no batch picked: the scan itself picks it (Jay 2026-12-10) - see cbAutoPick after the match
-    if(c&&(!navigator.onLine||serverDown)&&cbParts&&cbParts.length&&!cbParts.some(p=>p.unique_id===raw)){beep('err');showFlash('bad','Not in batch '+c.batch+' - not recorded');return;}
+    if(c&&isCompleteStage()&&(!navigator.onLine||serverDown)&&cbParts&&cbParts.length&&!cbParts.some(p=>p.unique_id===raw)){beep('err');showFlash('bad','Not in batch '+c.batch+' - not recorded');return;}
   }
   await handleScan(raw);
 }
@@ -2801,7 +2801,7 @@ function blankPart(uniqueId){
     // changed still submits under whatever stage was actually active
     // when this part was scanned.
     stageNumber:cfg.stageNumber||null,
-    machine:cfg.machine||null,
+    machine:isMachineRequiredStage()?cfg.machine||null:null,
     // Complete stage: the skid this panel goes on, and the batch that skid
     // number belongs to (the server decides for a panel from another batch).
     cskid:isCompleteStage()&&cfg.cskid?cfg.cskid.n||null:null,
@@ -2911,7 +2911,7 @@ async function handleScan(uniqueId,method,switched){
 
   const tMatch=Date.now();
   try{
-    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:cfg.machine||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'||part.method==='DAMAGED'?part.method:undefined,only_batch:part.onlyBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
+    const res=await fetch(cfg.url+'/parts/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unique_id:uniqueId,device_id:deviceId,device:cfg.dev,scanned_at:part.time,stage_number:part.stageNumber||undefined,machine:(isMachineRequiredStage()&&cfg.machine)||undefined,skid:part.cskid||undefined,skid_batch:part.cskidBatch||undefined,input_method:part.method==='LABEL'||part.method==='DAMAGED'?part.method:undefined,only_batch:part.onlyBatch||undefined}),signal:AbortSignal.timeout(MATCH_TIMEOUT_MS)});
     if(res.status===403){
       const j=await res.json().catch(()=>({}));
       deviceStatus=j.status||'UNKNOWN';
@@ -2921,7 +2921,8 @@ async function handleScan(uniqueId,method,switched){
     if(!res.ok)throw new Error('HTTP '+res.status);
     const data=await res.json();
     // the batch on screen is all scanned: a label from the next batch moves the list to it (Jay 2026-12-10)
-    if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&cbParts&&cbParts.length&&cbParts.every(p=>p.done)){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
+    // a part from another batch moves the list to its batch and counts (Jay 2026-12-11: never ask to pick the batch); Complete: only once its batch is all scanned
+    if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&(!isCompleteStage()||(cbParts&&cbParts.length&&cbParts.every(p=>p.done)))){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
     if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.');return;}
     applyMatch(part,data);
     if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY'){if(isBatchPickStage()&&data.batch&&!cbState())cbAutoPick(data.batch,false,uniqueId);else cbMarkDone(uniqueId);}
@@ -4183,7 +4184,7 @@ function cbAutoPick(batch,quietSwitch,uid){
   lsSet(LS_CB,{batch,stage:cfg.stageNumber});cbParts=null;cbRender();
   if(cfg.cskid&&cfg.cskid.batch!==batch)setSkid(null);
   cbLoad(batch,true).then(ok=>{if(ok&&uid)cbMarkDone(uid);});
-  if(quietSwitch)showFlash('ok','Batch done - now scanning '+batch);
+  if(quietSwitch)showFlash('ok','Now showing batch '+batch);
 }
 // a scan was recorded: the part leaves the list now, the list is checked with the server a moment later
 function cbMarkDone(uid){
