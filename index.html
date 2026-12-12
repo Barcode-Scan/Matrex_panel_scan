@@ -1468,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.7';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-12.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2175,7 +2175,7 @@ async function uploadToServer(reason){
     // would make it lossy to reverse.
     const body=full?{filename:csvName(),csv:buildCSV(),device:cfg.dev,device_id:deviceId,date:today,count:scans.length,reason,rows:send}
       :{filename:csvName(),partial:true,device:cfg.dev,device_id:deviceId,date:today,count:scans.length,reason,rows:send};
-    const r=await fetch(cfg.url+'/upload',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch(cfg.url+'/upload',{method:'POST',signal:AbortSignal.timeout(Math.min(120000,20000+send.length*150)),headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(r.status===400&&!full){uploading=false;return uploadToServer('full-fallback');} // a server without short uploads yet
     if(r.status===403){
       const j=await r.json().catch(()=>({}));
@@ -2194,7 +2194,7 @@ async function uploadToServer(reason){
   }catch(e){
     const mixed=isMixedContent(cfg.url);
     diag('upload_fail',send.length+' of '+scans.length+' scans after '+(Date.now()-tUp)+' ms: '+(e&&(e.name+' '+e.message)));
-    setSyncUI('fail',mixed?'Upload blocked — receiver must be https://':'Upload failed — '+e.message);
+    setSyncUI('fail',mixed?'Upload blocked — receiver must be https://':'Not sent yet — saved on this phone, it sends by itself');
     uploading=false;scheduleRetry();return false;
   }
 }
@@ -2902,7 +2902,7 @@ async function probeServer(){
   if(!cfg.url)return;
   try{
     const r=await fetch(cfg.url+'/health',{cache:'no-store',signal:AbortSignal.timeout(3000)});
-    if(r.ok){serverDown=false;setSyncUI('','Back online');diag('back_online',unverifiedCount()+' scans waiting, offline '+Math.round((Date.now()-downSince)/1000)+' s');reconcileUnverified();flushDiag();return;}
+    if(r.ok){serverDown=false;setSyncUI('','Back online');clearTimeout(retryTimer);retryDelay=30000;if(scans.length)setTimeout(()=>uploadToServer('reconnect'),500);diag('back_online',unverifiedCount()+' scans waiting, offline '+Math.round((Date.now()-downSince)/1000)+' s');reconcileUnverified();flushDiag();return;}
   }catch(e){}
   if(Date.now()-downSince>DOWN_RED_AFTER_MS)setSyncUI('fail','Server not reachable — scans are saved on this phone');
   nextProbe();
