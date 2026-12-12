@@ -1468,7 +1468,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-11.6';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-11.7';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4888,9 +4888,101 @@ async function cutRemnantSet(id,status){
     renderCutBatch(true);
   }catch(e){showFlash('err',e.name==='TimeoutError'||e.name==='TypeError'?'No connection - not saved. Try again when the phone is back on Wi-Fi.':e.message);}
 }
+// ── IN-APP VIEWER (Jay 2026-12-11: "keep all the pop out tab or page within the system") ──────────────────────────
+// Drawings, schedule / cutting PDFs and step photos open inside the app, over the screen - not in the phone's browser.
+// PDFs are drawn page by page with pdf.js (Mozilla, Apache-2.0), fetched from the Matrex server (/vendor/pdfjs) only
+// when a PDF is opened. + / - zoom, tap a photo to zoom it; x or the phone's Back button closes. A file the app cannot
+// show (a DWG) offers "Open in the browser" as before.
+let phvBox=null,phvPdf=null,phvZoom=1,phvTok=0,phvUrls=[],phvLib=null;
+const phvOpen=window.open.bind(window);
+function phvCss(){
+  if(document.getElementById('phvCss'))return;
+  const s=document.createElement('style');s.id='phvCss';s.textContent=
+    '.phv{position:fixed;inset:0;z-index:100000;background:#111;display:flex;flex-direction:column;color:#fff}'+
+    '.phv-bar{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px 14px;background:#1D1D1F}'+
+    '.phv-t{flex:1;min-width:0;font:600 16px/1.25 -apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+    '.phv-bar button{min-width:44px;height:44px;border:0;border-radius:10px;background:#3A3A3C;color:#fff;font:600 22px/1 -apple-system,"Segoe UI",Arial,sans-serif}'+
+    '.phv-bar button:focus-visible{outline:2px solid #0A84FF;outline-offset:2px}'+
+    '.phv-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}'+
+    '.phv-body canvas{display:block;margin:0 auto 10px;background:#fff}'+
+    '.phv-body img{display:block;margin:auto;max-width:100%}.phv-body img.big{max-width:none;width:220%}'+
+    '.phv-msg{padding:28px 18px;text-align:center;font:16px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}'+
+    '.phv-msg button{margin-top:14px;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#0A84FF;color:#fff;font:600 16px/1 -apple-system,"Segoe UI",Arial,sans-serif}';
+  document.head.appendChild(s);
+}
+function phvClose(fromBack){
+  if(!phvBox)return;
+  phvTok++;phvBox.remove();phvBox=null;
+  if(phvPdf){try{phvPdf.destroy();}catch(e){}phvPdf=null;}
+  phvUrls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});phvUrls=[];
+  if(!fromBack&&history.state&&history.state.phv){try{history.back();}catch(e){}}
+}
+window.addEventListener('popstate',()=>{if(phvBox)phvClose(true);});
+async function phvRender(){
+  const tok=phvTok,body=phvBox&&phvBox.querySelector('.phv-body');if(!body||!phvPdf)return;
+  const w=Math.max(200,body.clientWidth-12)*phvZoom,dpr=Math.min(2,window.devicePixelRatio||1),top=body.scrollTop/(body.scrollHeight||1);
+  body.innerHTML='';
+  for(let i=1;i<=phvPdf.numPages;i++){
+    const pg=await phvPdf.getPage(i);if(tok!==phvTok)return;
+    const v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v0.width*dpr});
+    const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';
+    body.appendChild(c);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;if(tok!==phvTok)return;
+    if(i===1&&top)body.scrollTop=top*body.scrollHeight;
+  }
+}
+async function phvPdfLib(){
+  if(phvLib)return phvLib;
+  const base=String(cfg.url||'').replace(/\/+$/,'')+'/vendor/pdfjs/';
+  const lib=await import(base+'pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
+  return phvLib=lib;
+}
+async function phView(url,title){
+  phvClose();phvCss();phvZoom=1;const tok=++phvTok;
+  phvBox=document.createElement('div');phvBox.className='phv';phvBox.setAttribute('role','dialog');phvBox.setAttribute('aria-modal','true');
+  phvBox.innerHTML='<div class="phv-bar"><span class="phv-t"></span><button type="button" class="phv-zo" aria-label="Zoom out" hidden>&minus;</button>'
+    +'<button type="button" class="phv-zi" aria-label="Zoom in" hidden>+</button><button type="button" class="phv-x" aria-label="Close">&times;</button></div>'
+    +'<div class="phv-body"><div class="phv-msg" role="status">Opening…</div></div>';
+  phvBox.querySelector('.phv-t').textContent=title||'';
+  phvBox.querySelector('.phv-x').onclick=()=>phvClose();
+  document.body.appendChild(phvBox);try{history.pushState({phv:1},'');}catch(e){}
+  const body=phvBox.querySelector('.phv-body');
+  const msg=(t,browser)=>{if(tok!==phvTok)return;body.innerHTML='<div class="phv-msg" role="alert"><div></div></div>';body.firstChild.firstChild.textContent=t;
+    if(browser){const b=document.createElement('button');b.type='button';b.textContent='Open in the browser';b.onclick=()=>{phvClose();phvOpen(url,'_blank');};body.firstChild.appendChild(b);}};
+  try{
+    const r=await fetch(url,{signal:AbortSignal.timeout(30000)});if(tok!==phvTok)return;
+    if(!r.ok)return msg(r.status===404?'This file is not on the server any more.':'The server could not send it ('+r.status+') - try again.');
+    const type=(r.headers.get('content-type')||'').toLowerCase(),b=await r.blob();if(tok!==phvTok)return;
+    if(type.startsWith('image/')){
+      const u=URL.createObjectURL(b);phvUrls.push(u);body.innerHTML='<img alt="">';
+      const im=body.firstChild;im.src=u;im.alt=title||'Photo';im.onclick=()=>im.classList.toggle('big');return;
+    }
+    if(!type.includes('pdf'))return msg('The app cannot show this kind of file here.',true);
+    let lib;try{lib=await phvPdfLib();}catch(e){return msg('The PDF viewer did not load - check the Wi-Fi and try again.',true);}
+    if(tok!==phvTok)return;
+    const doc=await lib.getDocument({data:new Uint8Array(await b.arrayBuffer())}).promise;
+    if(tok!==phvTok){try{doc.destroy();}catch(e){}return;}
+    phvPdf=doc;
+    const zi=phvBox.querySelector('.phv-zi'),zo=phvBox.querySelector('.phv-zo');zi.hidden=zo.hidden=false;
+    zi.onclick=()=>{if(phvZoom>=4)return;phvZoom=Math.min(4,phvZoom*1.5);phvTok++;phvRender();};
+    zo.onclick=()=>{if(phvZoom<=1)return;phvZoom=Math.max(1,phvZoom/1.5);phvTok++;phvRender();};
+    if(!title&&doc.numPages)phvBox.querySelector('.phv-t').textContent=doc.numPages+' page'+(doc.numPages===1?'':'s');
+    await phvRender();
+  }catch(e){msg(e&&(e.name==='TimeoutError'||e.name==='TypeError')?'No connection - it cannot open now. Try again when the phone is back on Wi-Fi.':'It could not be opened: '+(e&&e.message||e),true);}
+}
+// links the app makes to the Matrex server (drawings, schedule PDFs, step photos) open in the viewer, not a browser tab
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a[target="_blank"][href]');if(!a||!cfg.url)return;
+  const h=a.href;if(h.indexOf(String(cfg.url).replace(/\/+$/,''))!==0)return;
+  e.preventDefault();
+  const t=(a.querySelector('b')||a).textContent.trim().slice(0,80);
+  phView(h,t||'File');
+},true);
+
 function openCutPdf(id){
   if(!cutCurrent||!cfg.url)return;
-  window.open(cfg.url+'/cutting/batch/'+encodeURIComponent(cutCurrent.batch)+'/pdf/'+id+'?device_id='+encodeURIComponent(deviceId),'_blank');
+  phView(cfg.url+'/cutting/batch/'+encodeURIComponent(cutCurrent.batch)+'/pdf/'+id+'?device_id='+encodeURIComponent(deviceId),'Schedule PDF - '+cutCurrent.batch);
 }
 // Sheet lot per material (2026-11-12, traceability): the last lot used for a material
 // is filled in again, since one bundle usually lasts several batches.
