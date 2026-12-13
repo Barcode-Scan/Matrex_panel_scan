@@ -665,6 +665,12 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 #rmkPrev{display:none;max-width:100%;max-height:130px;border-radius:10px;margin:8px auto 0}
 #rmkMsg{color:var(--red-600);font-size:15px;font-weight:600}
 #bRemakeMain{color:var(--red-600);border-color:var(--red-600);margin-bottom:10px}
+/* WHERE IT GOES (Jay 2026-12-13 #9) */
+.wh-batch{font-size:26px;font-weight:800;text-align:center;overflow-wrap:anywhere;color:var(--gray-900,#1d1d1f)}
+.wh-job{text-align:center;font-size:15px;color:var(--gray-700);margin-top:2px}
+.wh-next{margin:14px 0 8px;padding:12px;border:2px solid var(--blue-600);border-radius:12px;text-align:center;font-size:18px;color:var(--blue-600)}
+.wh-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--gray-200);font-size:15px;color:var(--gray-700)}
+.wh-row b{font-weight:700}.wh-row.done b{color:var(--green-700)}
 .dlv-chip{flex:1 1 40%;padding:12px 8px;border-radius:12px;border:1.5px solid var(--gray-200);background:var(--white);font-size:15px;font-weight:600;color:var(--gray-700);font-family:inherit;cursor:pointer}
 .dlv-chip.on{border-color:var(--blue-600);background:var(--blue-600);color:#fff}
 .dlv-chip.on.bad{border-color:var(--red-600);background:var(--red-600)}
@@ -818,6 +824,18 @@ textarea.ps-line{resize:vertical;min-height:44px}
 .empty-box .et{font-size:calc(16px*var(--kt))}
 .empty-box .es{font-size:calc(13px*var(--kt))}
 .btn{font-size:calc(17px*var(--kt))}
+/* GLOVES (Jay 2026-12-13, user-needs list #10): every target on the scan screens at least 56 px tall; the small ones near the edges grow */
+:is(#scrScan,#scrDirected,#scrCutting) .btn{min-height:56px}
+:is(#scrScan,#scrDirected,#scrCutting) .tb-btn{width:56px;height:56px}
+:is(#scrScan,#scrDirected,#scrCutting) .tb-btn[aria-label="Back"]{width:auto}
+#scrCutting .stage-tabs button{min-height:48px}
+#scrCutting :is(#cutSearchInp,#cutJobSel,#cutFloorSel,#cutFilterClear){min-height:56px}
+#torchBtn,.cam-tools #torchBtn{min-height:48px;min-width:64px;padding:8px 12px;border-radius:10px;font-size:calc(15px*var(--kt))}
+#camRetryBtn{min-height:56px;padding-left:24px;padding-right:24px}
+.cb-dmg{min-height:48px;padding:6px 12px;font-size:14px}
+#cbFind{width:56px;height:56px}
+#bUpload{min-height:56px}
+:is(#scrScan,#scrDirected,#scrCutting) .nq-item{min-height:56px}
 .btn-outline{font-size:calc(16px*var(--kt))}
 .btn-ghost{font-size:calc(15px*var(--kt))}
 .dsh-t{font-size:calc(18px*var(--k))}
@@ -1348,6 +1366,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
 <div class="mbg" id="mBatchLabel"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div><div class="m-title">Label details</div><div class="data-card" id="mBatchLabelData"></div><div class="sec-hdr" style="margin-top:4px"><span class="sec-title">Notes</span></div><div id="batchLabelNotes" style="margin-bottom:10px"></div><div class="mbtns"><button class="m-ok" id="mBatchLabelClose" type="button">Close</button></div></div></div>
 
 <div class="mbg" id="mProblem"><div class="msheet"><div class="mhandle"></div><div class="m-title">Report a problem</div><div class="m-desc">What is the problem with?</div><div class="mbtns"><button class="m-ok" type="button" id="mProblemRemake" onclick="openRemake()" style="background:var(--red-600)">Needs remake</button><button class="m-ok" type="button" id="mProblemPart" onclick="reportPartProblem()">A part</button><button class="m-ok" type="button" onclick="openMachineSheet()" style="background:var(--amber-700)">A machine - down or back up</button><button class="m-cancel" type="button" onclick="modal('mProblem',false)">Close</button></div></div></div>
+<div class="mbg" id="mWhere"><div class="msheet" role="dialog" aria-modal="true" aria-labelledby="whTitle"><div class="mhandle"></div><div class="m-title" id="whTitle">Not this batch</div><div class="m-desc" id="whDesc"></div><div id="whBody"></div><div class="mbtns"><button class="m-ok" type="button" id="whSwitch">Work on this batch now</button><button class="m-cancel" type="button" onclick="modal('mWhere',false)">Put it aside</button></div></div></div>
 <div class="mbg" id="mRemake"><div class="msheet" role="dialog" aria-modal="true" aria-labelledby="rmkTitle"><div class="mhandle"></div><div class="m-title" id="rmkTitle">Needs remake</div><div class="m-desc" id="rmkWhat"></div><label class="btn btn-outline rmk-photo" for="rmkPhoto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span id="rmkPhotoTxt">Take a photo (optional)</span></label><input type="file" accept="image/*" capture="environment" id="rmkPhoto" hidden><img id="rmkPrev" alt="Photo of the part"><div class="m-desc" style="margin-top:12px">What is wrong? Tap one - it goes to the office Remakes list.</div><div class="rmk-grid" id="rmkReasons"></div><div id="rmkMsg" role="alert"></div><div class="mbtns"><button class="m-cancel" type="button" onclick="modal('mRemake',false)">Cancel</button></div></div></div>
 <div class="mbg" id="mMachine"><div class="msheet"><div class="mhandle"></div><div class="m-title" id="mMachTitle">Machines</div><div class="m-desc" id="mMachDesc">Loading…</div><div class="nq-list" id="mMachList"></div><div class="mbtns"><button class="m-cancel" type="button" onclick="machineBack()">Close</button></div></div></div>
 <div class="mbg" id="mNextQ"><div class="msheet"><div class="mhandle"></div><div class="m-title" id="mNextQTitle">Next in queue</div><div class="m-desc" id="mNextQDesc"></div><div class="nq-list" id="mNextQList"></div><div class="mbtns"><button class="m-cancel" type="button" onclick="modal('mNextQ',false)">Close</button></div></div></div>
@@ -1503,7 +1522,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-13.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-13.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2918,6 +2937,7 @@ function applyMatch(part,data,fromReconcile){
   // Quality Hold (admin dashboard) - the reason travels with the part so
   // commit()'s flash can show WHY, not just that it's held.
   if(data.status==='QUALITY_HOLD')part.holdReason=data.hold_reason||'';
+  part.nextStage=data.where?(data.where.next_stage||'-'):''; // list #9: where an already-scanned part goes next
   part.batch=data.batch||'';
   checkMachineNudgeOnBatchChange(part.batch);
 }
@@ -2994,7 +3014,7 @@ async function handleScan(uniqueId,method,switched){
     if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&!isCompleteStage()){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
     // Deburring: the batch is not Cut in the Cut sheet log yet - not recorded, the cutting team logs it first (Jay 2026-12-11)
     if(data.status==='NOT_CUT'){beep('err');bigFlash('err','NOT CUT');showNotCut(data);return;}
-    if(data.status==='OTHER_BATCH'){beep('err');bigFlash('err','WRONG BATCH');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.'+(isCompleteStage()?' Tap Next in queue to change the batch.':''));return;}
+    if(data.status==='OTHER_BATCH'){beep('err');bigFlash('err','WRONG BATCH');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.');showWhere(data,uniqueId,method);return;}
     applyMatch(part,data);
     if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY'){if(isBatchPickStage()&&data.batch&&!cbState())cbAutoPick(data.batch,false,uniqueId);else cbMarkDone(uniqueId);}
     const ms=Date.now()-tMatch;if(ms>1500)diag('match_slow',uniqueId+' answered in '+ms+' ms');
@@ -3056,7 +3076,7 @@ function commit(part){
   // server's MATCHED_ALREADY came back scoped to one specific stage.
   // A Quality Hold shows its actual reason the same way, when one was
   // given (see toggleQualityHold on the admin dashboard).
-  const flagMsg=part.flag==='DUPLICATE'&&part.stageName?'Already scanned at '+part.stageName
+  const flagMsg=part.flag==='DUPLICATE'&&part.stageName?'Already scanned at '+part.stageName+(part.nextStage==='-'?' - all its stages are done':part.nextStage?' - take it to '+part.nextStage:'')
     :part.flag==='HOLD'&&part.holdReason?'QUALITY HOLD — '+part.holdReason
     :part.flag==='NOT_REGISTERED'&&part.oldBatch?oldLabelMsg(part)
     :FLAG_MSGS[part.flag];
@@ -4323,6 +4343,20 @@ function showNotCut(d){
   const why=d.cut_status==='in_progress'?'only partly cut in the Cut sheet log ('+sh+')':'not in the Cut sheet log yet - nothing cut';
   showFlash('bad','NOT CUT YET - '+b+' is '+why+'. Ask the cutting team to log it, then scan again. Not recorded.');
   if(Date.now()-(notCutShown[b]||0)>120000){notCutShown[b]=Date.now();setTimeout(()=>alert('Batch '+b+' is not cut yet\n\nThe Cut sheet log shows it '+why+'.\n\nAsk the cutting team to update the Cut sheet log for '+b+' before you start scanning it at Deburring. This part was NOT recorded.'),50);}
+}
+// NOT THIS BATCH (Jay 2026-12-13, user-needs list #9): where the part belongs - its batch, job and floor, the stage to
+// take it to, and each stage with its batch's count - instead of a short message that leaves it on the wrong cart.
+function showWhere(d,uid,method){
+  const w=d.where||{},st=w.stages||[];
+  $('whTitle').textContent='Not this batch - put it aside';
+  $('whDesc').textContent=(d.tag||uid)+' belongs to batch '+(d.batch||'?')+', not '+(d.only_batch||'this one')+'. It was not recorded.';
+  $('whBody').innerHTML='<div class="wh-batch">'+esc(d.batch||'?')+'</div>'
+    +((w.job_name||w.floor)?'<div class="wh-job">'+esc([w.job_name,w.floor].filter(Boolean).join(' \u00b7 '))+'</div>':'')
+    +(d.where?'<div class="wh-next">'+(w.next_stage?'Take it to <b>'+esc(w.next_stage)+'</b>':'All its stages are done')+'</div>':'')
+    +st.map(s=>'<div class="wh-row'+(s.done?' done':'')+'"><b>'+(s.done?'\u2713 ':'')+esc(s.name)+'</b><span>'+(s.done?'done':'not yet')+' \u00b7 batch '+s.batch_scanned+' of '+s.batch_total+'</span></div>').join('');
+  const b=$('whSwitch');b.style.display=d.batch?'':'none';b.textContent='Work on '+(d.batch||'')+' now';
+  b.onclick=()=>{modal('mWhere',false);cbAutoPick(d.batch,true);handleScan(uid,method,true);};
+  modal('mWhere',true);
 }
 function cbAutoPick(batch,quietSwitch,uid){
   lsSet(LS_CB,{batch,stage:cfg.stageNumber});cbParts=null;cbRender();
