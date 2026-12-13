@@ -124,6 +124,23 @@ html,body{height:100%;background:var(--bg);color:var(--gray-900);
 .cb-l{font-size:12px;font-weight:700;color:var(--gray-500);letter-spacing:.6px}
 .cb-name{font-size:18px;font-weight:700;color:var(--gray-900);flex:1;min-width:0;overflow-wrap:anywhere}
 .cb-chg{flex:none;border:none;background:var(--blue-50);color:var(--blue-600);border-radius:var(--pill);padding:10px 16px;font-size:15px;font-weight:600;min-height:44px}
+/* full-screen scan result (Jay 2026-12-13, list #5): green / amber / red + one word, never blocks a tap */
+#bigFlash{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;pointer-events:none;padding:24px}
+#bigFlash.on{display:flex;animation:bfIn .12s ease-out}
+#bigFlash.ok{background:rgba(13,138,78,.86)}#bigFlash.warn{background:rgba(193,105,10,.88)}#bigFlash.err{background:rgba(215,40,30,.9)}
+#bigFlash span{color:#fff;font-size:52px;font-weight:800;letter-spacing:.02em;text-align:center;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.25)}
+@keyframes bfIn{from{opacity:0}to{opacity:1}}
+/* big "12 of 40 left" + next part (list #6) */
+.cb-left{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.cb-left .n{font-size:40px;font-weight:800;color:var(--blue-600);line-height:1;font-variant-numeric:tabular-nums}
+.cb-left .of{font-size:18px;font-weight:700;color:var(--gray-700)}
+.cb-next{font-size:16px;color:var(--gray-900);margin-top:6px;background:var(--blue-50);border-radius:10px;padding:8px 10px}
+.cb-next b{font-weight:800}
+/* damaged label: the parts still to scan, straight away (list #3) */
+.lr-parts-h{font-size:14px;font-weight:700;color:var(--gray-700);margin-top:16px}
+.lr-part{display:block;width:100%;text-align:left;min-height:56px;margin-top:8px;padding:10px 14px;border:1.5px solid var(--gray-200);border-radius:var(--r);background:var(--white);color:var(--gray-900);font:inherit;cursor:pointer}
+.lr-part .t{font-size:18px;font-weight:800}.lr-part .m{font-size:14px;color:var(--gray-700);margin-top:2px}
+.lr-part.top{border-color:var(--green-300);background:var(--green-50)}
 .cb-prog{font-size:15px;font-weight:600;color:var(--gray-700);margin-top:4px}
 .cb-prog b{color:var(--blue-600)}
 .cb-list{max-height:45vh;overflow-y:auto;margin-top:6px}
@@ -1335,12 +1352,13 @@ textarea.ps-line{resize:vertical;min-height:44px}
   <div class="m-desc">Take a photo of the whole label. The words on it are matched to the parts still to scan. Check the part, then tap Scan this part.</div>
   <button class="btn btn-solid" id="lrPhoto" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Take photo of label</button>
   <input type="file" id="lrFile" accept="image/*" capture="environment" style="display:none">
+  <div id="lrOut" role="status" aria-live="polite"></div>
+  <div id="lrParts"></div>
   <div class="fg" id="lrNoBox" style="margin-top:14px;display:none"><label class="fg-label" for="lrNo">Or type the No. on the black tab</label>
     <input class="fg-input" id="lrNo" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="e.g. 16"></div>
   <div class="fg" style="margin-top:14px"><label class="fg-label" for="lrText">Or type what you can read - tag, size, sheet name</label>
     <input class="fg-input" id="lrText" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. P-4 38 X 762"></div>
   <button class="btn btn-outline" id="lrFind" type="button">Find the part</button>
-  <div id="lrOut" role="status" aria-live="polite"></div>
   <div class="mbtns"><button class="m-cancel" id="lrClose" type="button">Close</button></div>
 </div></div>
 
@@ -1474,7 +1492,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-12.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-13.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2922,7 +2940,7 @@ async function handleScan(uniqueId,method,switched){
   // offline); once online, the server's own MATCHED_ALREADY is the
   // authoritative answer and this never fires for a second device/day.
   if((!cfg.url||!navigator.onLine||serverDown)&&scans.some(s=>s.uniqueId===uniqueId&&(s.stageNumber||null)===(cfg.stageNumber||null))){
-    beep('err');showFlash('bad','Already scanned today.');return;
+    beep('warn');bigFlash('warn','ALREADY');showFlash('bad','Already scanned today.');return;
   }
 
   const part=blankPart(uniqueId);
@@ -2953,8 +2971,8 @@ async function handleScan(uniqueId,method,switched){
     // a part from another batch moves the list to its batch and counts (Jay 2026-12-11: never ask to pick the batch); Complete: only once its batch is all scanned
     if(data.status==='OTHER_BATCH'&&!switched&&data.batch&&!isCompleteStage()){cbAutoPick(data.batch,true);return handleScan(uniqueId,method,true);}
     // Deburring: the batch is not Cut in the Cut sheet log yet - not recorded, the cutting team logs it first (Jay 2026-12-11)
-    if(data.status==='NOT_CUT'){beep('err');showNotCut(data);return;}
-    if(data.status==='OTHER_BATCH'){beep('err');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.'+(isCompleteStage()?' Tap Next in queue to change the batch.':''));return;}
+    if(data.status==='NOT_CUT'){beep('err');bigFlash('err','NOT CUT');showNotCut(data);return;}
+    if(data.status==='OTHER_BATCH'){beep('err');bigFlash('err','WRONG BATCH');showFlash('bad',(data.tag||uniqueId)+' is in batch '+(data.batch||'?')+' - not '+data.only_batch+'. Not recorded.'+(isCompleteStage()?' Tap Next in queue to change the batch.':''));return;}
     applyMatch(part,data);
     if(data.status==='MATCHED_NEW'||data.status==='MATCHED_ALREADY'){if(isBatchPickStage()&&data.batch&&!cbState())cbAutoPick(data.batch,false,uniqueId);else cbMarkDone(uniqueId);}
     const ms=Date.now()-tMatch;if(ms>1500)diag('match_slow',uniqueId+' answered in '+ms+' ms');
@@ -3006,7 +3024,9 @@ function commit(part){
   try{saveScans();}catch(e){phoneStorageFull=true;}
   if(phoneStorageFull)diag('storage_full','could not keep '+part.uniqueId+' on the phone');
   if(part.batchTotal!=null){currentBatchScanned=part.batchScanned;currentBatchTotal=part.batchTotal;}
-  beep(part.flag&&part.flag!=='UNVERIFIED'?'err':'ok');updateCounters();renderRecent();refreshCompleteRest();
+  const fk=!part.flag||part.flag==='UNVERIFIED'?'ok':part.flag==='DUPLICATE'?'warn':'err';
+  beep(fk);bigFlash(fk,{UNVERIFIED:'SAVED',DUPLICATE:'ALREADY',NOT_REGISTERED:'NOT FOUND',VOID:'VOID',HOLD:'HOLD'}[part.flag]||(fk==='ok'?'SCANNED':'CHECK'));
+  updateCounters();renderRecent();refreshCompleteRest();
   const base=part.partName+(part.colour?' — '+part.colour:'');
   // A stage-scoped duplicate ("already scanned at Stage 2") reads very
   // differently from a classic one ("already scanned" full stop, the
@@ -3067,6 +3087,13 @@ function placeFlash(){
   const home=onCam?box:document.body;
   if(f.parentNode!==home)home.appendChild(f);
   f.classList.toggle('float',!onCam);
+}
+// FULL-SCREEN RESULT (Jay 2026-12-13, list #5): the whole screen goes green / amber / red with one word for a moment
+let bfT=null;
+function bigFlash(kind,word){
+  let b=$('bigFlash');if(!b){b=document.createElement('div');b.id='bigFlash';b.setAttribute('aria-hidden','true');b.innerHTML='<span></span>';document.body.appendChild(b);}
+  b.querySelector('span').textContent=word;b.className=kind+' on';
+  clearTimeout(bfT);bfT=setTimeout(()=>{b.className='';},kind==='ok'?450:1000);
 }
 function showFlash(kind,msg){
   const f=$('flash'),ico=$('flashIco'),txt=$('flashTxt');
@@ -4068,7 +4095,22 @@ let lrMode='scan',lrPhotoData=null;
 function openLabelRead(mode){
   lrMode=mode;lrPhotoData=null;$('lrText').value='';$('lrOut').innerHTML='';
   $('lrNo').value='';$('lrNoBox').style.display=(mode==='scan'&&isBatchPickStage()&&cbState()&&cbParts&&cbParts.some(p=>String(p.sheet_no||'').trim()))?'':'none';
+  lrPartsList([]);
   modal('mLabelRead',true);
+}
+// THE PARTS STILL TO SCAN, STRAIGHT AWAY (Jay 2026-12-13, list #3): the photo found the part 1 time in 6, so with a batch
+// picked every part not scanned yet is a big button at once; a photo or typed words only move the likely ones to the top
+function lrPartsList(top){
+  const box=$('lrParts');if(!box)return;
+  const c=cbState();
+  const d=document.querySelector('#mLabelRead .m-desc'),on=lrMode==='scan'&&isBatchPickStage()&&!!c&&!!cbParts;
+  if(d)d.textContent=on?'Tap the part in your hand below. Or take a photo of the label - the likely part moves to the top.':'Take a photo of the whole label. The words on it are matched to the parts still to scan. Check the part, then tap Scan this part.';
+  if(!on){box.innerHTML='';return;}
+  const ids=new Set((top||[]).map(s=>s.unique_id)),left=cbParts.filter(p=>!p.done&&!ids.has(p.unique_id));
+  if(!left.length){box.innerHTML=ids.size?'':'<div class="lr-msg">Every part of '+esc(c.batch)+' is scanned here.</div>';return;}
+  box.innerHTML='<div class="lr-parts-h">'+(ids.size?'Other parts still to scan':'Parts still to scan in '+esc(c.batch)+' - tap the one in your hand')+' ('+left.length+')</div>'
+    +left.map(p=>'<button type="button" class="lr-part" data-lp="'+esc(p.unique_id)+'"><div class="t">'+esc(p.tag||p.unique_id)+'</div><div class="m">'+esc([p.size,p.sheet_no?'No. '+p.sheet_no:'',p.part_type,p.colour].filter(Boolean).join(' · '))+'</div></button>').join('');
+  box.querySelectorAll('[data-lp]').forEach(b=>b.onclick=()=>{const p=cbParts.find(x=>x.unique_id===b.dataset.lp);if(p)lrPick(p);});
 }
 $('bLabelRead').onclick=()=>openLabelRead('scan');
 $('bLabelReadMain').onclick=()=>openLabelRead('scan');
@@ -4125,6 +4167,7 @@ async function lrAsk(body){
 }
 function lrShow(j){
   lrLast=j.suggestions||[];
+  lrPartsList(j.status==='MATCH'?lrLast:[]);
   if(j.status==='NO_TEXT'){lrMsg('No words could be read. Hold the phone closer, keep the label flat and in good light, and take it again.');return;}
   if(j.status==='NONE'){lrMsg('No part matches what was read. The tag and the size or sheet name must be readable - take a closer photo or type them.');return;}
   if(j.status==='ALREADY'){const s=lrLast[0];lrMsg((s?s.tag+' ('+s.size+') ':'This part ')+'is already scanned'+(lrMode==='scan'&&cfg.stageNumber!=null?' at this stage':'')+' - every copy of it is done.');return;}
@@ -4180,7 +4223,11 @@ function cbRender(){
   if(!c){$('cbProg').textContent='Scan any part - its batch list shows here. Or tap Next in queue.';list.innerHTML='';return;}
   if(!cbParts){$('cbProg').textContent='Loading the parts…';list.innerHTML='';return;}
   const left=cbParts.filter(p=>!p.done),done=cbParts.length-left.length;
-  $('cbProg').innerHTML='<b>'+done+'</b> of '+cbParts.length+' scanned · '+left.length+' left';
+  // big "12 of 40 left" + the next part's size and No. (Jay 2026-12-13, list #6)
+  const nx=left[0];
+  $('cbProg').innerHTML=left.length?'<div class="cb-left"><span class="n">'+left.length+'</span><span class="of">of '+cbParts.length+' left</span></div>'
+    +'<div class="cb-next">Next: <b>'+esc(nx.tag||nx.unique_id)+'</b>'+esc([nx.size,nx.sheet_no?'No. '+nx.sheet_no:'',nx.part_type].filter(Boolean).map(x=>' · '+x).join(''))+'</div>'
+    :'<b>'+done+'</b> of '+cbParts.length+' scanned';
   const doneRows=cbParts.filter(p=>p.done&&cbMatch(p)).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
     +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
     +'<span class="cb-ok">&#10003; Scanned</span></div>').join(''); // scanned ones too, under the ones left (Jay 2026-12-08)
@@ -5749,10 +5796,14 @@ function beep(k){
     try{
       primeAudio();
       const t=AC.currentTime;const tone=(f,at,d)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.3,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.start(t+at);o.stop(t+at+d);};
-      if(k==='ok')tone(1400,0,.1);else{tone(320,0,.14);tone(320,.18,.14);}
+      // three sounds (list #5): ok = one high blip, warn (already scanned - nothing wrong) = two quick mid notes,
+      // err (stop - wrong / not found) = one long low buzz
+      if(k==='ok')tone(1400,0,.1);
+      else if(k==='warn'){tone(880,0,.09);tone(880,.13,.09);}
+      else{const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=180;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.18,t);g.gain.setValueAtTime(.18,t+.45);g.gain.exponentialRampToValueAtTime(.001,t+.55);o.start(t);o.stop(t+.56);}
     }catch(e){}
   }
-  if(navigator.vibrate)navigator.vibrate(k==='ok'?[55]:[100,70,100]);
+  if(navigator.vibrate)navigator.vibrate(k==='ok'?[55]:k==='warn'?[60,60,60]:[350]);
 }
 
 // ── BOOT ───────────────────────────────────────────────────
