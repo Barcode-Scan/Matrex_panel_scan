@@ -665,6 +665,10 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 #rmkPrev{display:none;max-width:100%;max-height:130px;border-radius:10px;margin:8px auto 0}
 #rmkMsg{color:var(--red-600);font-size:15px;font-weight:600}
 #bRemakeMain{color:var(--red-600);border-color:var(--red-600);margin-bottom:10px}
+/* DRAWING ONE TAP (Jay 2026-12-13 #11): a part in the batch list is a button that opens its drawings */
+.cb-row button.w{flex:1;min-width:0;min-height:48px;text-align:left;background:none;border:0;padding:4px 0;margin:0;font:inherit;color:inherit;cursor:pointer;border-radius:8px}
+.cb-row button.w:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+.cb-row .dwg-i{color:var(--blue-600);margin-left:6px;vertical-align:-2px}
 /* WHERE IT GOES (Jay 2026-12-13 #9) */
 .wh-batch{font-size:26px;font-weight:800;text-align:center;overflow-wrap:anywhere;color:var(--gray-900,#1d1d1f)}
 .wh-job{text-align:center;font-size:15px;color:var(--gray-700);margin-top:2px}
@@ -1066,7 +1070,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       <div class="cb-list" id="cbList" role="list"></div>
     </div>
     <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12); tapping a batch picks it to scan (Jay 2026-12-08: "use the Next in queue button") -->
-    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="cbOpenPick()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="batchDrawings()" aria-label="Drawings of this batch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>DWG</button><button type="button" class="dwg-btn" onclick="cbOpenPick()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
 
     <!-- Complete stage only: which skid the next scanned panels go on. -->
     <div class="skid-row" id="skidRow" style="display:none">
@@ -1357,7 +1361,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
 
 <div class="mbg" id="mClear"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap danger"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" stroke-width="2.5" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></div><div class="m-title">Clear Today's Scans?</div><div class="m-desc">Download or upload the CSV first. This cannot be undone.</div><div class="mbtns"><button class="m-confirm" id="mClearOk" type="button">Clear Scans</button><button class="m-cancel" id="mClearCancel" type="button">Keep Them</button></div></div></div>
 
-<div class="mbg" id="mScan"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div><div class="m-title">Scan details</div><div class="m-desc">Review the mapped fields from this barcode scan.</div><div class="data-card" id="mScanData"></div><div class="sec-hdr" style="margin-top:4px"><span class="sec-title">Notes</span></div><div id="notesList" style="margin-bottom:10px"></div><div class="mbtns" id="noteActionBtns" style="justify-content:flex-start;gap:8px"><button class="btn btn-outline" id="bAddNote" type="button" style="display:none">+ Add Note</button><button class="btn btn-outline" id="bRemakeDet" type="button" style="display:none;color:var(--red-600);border-color:var(--red-600)" onclick="modal('mScan',false);openRemake(noteTarget)">Needs remake</button><button class="btn btn-outline" id="bVoidPart" type="button" style="display:none;color:var(--red-600);border-color:var(--red-600)">Void This Part</button><button class="btn btn-outline" id="bUnvoidPart" type="button" style="display:none;color:var(--green-700);border-color:var(--green-700)">Undo Void</button></div><div id="addNoteForm" style="display:none"><div id="voidWarning" style="display:none;font-size:12px;color:var(--red-600);margin-bottom:8px">This marks the part VOID — every future scan of it will be flagged. Choose a reason below.</div><div class="fg"><label class="fg-label" for="noteCategory">Category</label><select class="fg-input" id="noteCategory"></select></div><div class="fg"><label class="fg-label" for="noteText">Details <span id="noteTextReq" style="display:none;color:var(--red-600)">*</span></label><input class="fg-input" id="noteText" placeholder="Optional details"></div><div class="fg"><label class="fg-label" for="notePhoto">Photo (optional)</label><input type="file" id="notePhoto" accept="image/*" capture="environment" class="fg-input" style="padding:10px"><img id="notePhotoPrev" alt="Photo to send" style="display:none;max-width:100%;max-height:160px;margin-top:8px;border-radius:10px"></div><div class="mbtns"><button class="m-ok" id="noteSubmit" type="button">Add Note</button><button class="m-cancel" id="noteCancel" type="button">Cancel</button></div></div><div class="mbtns" id="mScanCloseWrap"><button class="m-ok" id="mScanClose" type="button">Close</button></div></div></div>
+<div class="mbg" id="mScan"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div><div class="m-title">Scan details</div><div class="m-desc">Review the mapped fields from this barcode scan.</div><div class="data-card" id="mScanData"></div><div class="sec-hdr" style="margin-top:4px"><span class="sec-title">Notes</span></div><div id="notesList" style="margin-bottom:10px"></div><div class="mbtns" id="noteActionBtns" style="justify-content:flex-start;gap:8px"><button class="btn btn-outline" id="bAddNote" type="button" style="display:none">+ Add Note</button><button class="btn btn-outline" id="bDwgDet" type="button" style="display:none" onclick="modal('mScan',false);lookupDrawings(noteTarget.uniqueId)">Drawing</button><button class="btn btn-outline" id="bRemakeDet" type="button" style="display:none;color:var(--red-600);border-color:var(--red-600)" onclick="modal('mScan',false);openRemake(noteTarget)">Needs remake</button><button class="btn btn-outline" id="bVoidPart" type="button" style="display:none;color:var(--red-600);border-color:var(--red-600)">Void This Part</button><button class="btn btn-outline" id="bUnvoidPart" type="button" style="display:none;color:var(--green-700);border-color:var(--green-700)">Undo Void</button></div><div id="addNoteForm" style="display:none"><div id="voidWarning" style="display:none;font-size:12px;color:var(--red-600);margin-bottom:8px">This marks the part VOID — every future scan of it will be flagged. Choose a reason below.</div><div class="fg"><label class="fg-label" for="noteCategory">Category</label><select class="fg-input" id="noteCategory"></select></div><div class="fg"><label class="fg-label" for="noteText">Details <span id="noteTextReq" style="display:none;color:var(--red-600)">*</span></label><input class="fg-input" id="noteText" placeholder="Optional details"></div><div class="fg"><label class="fg-label" for="notePhoto">Photo (optional)</label><input type="file" id="notePhoto" accept="image/*" capture="environment" class="fg-input" style="padding:10px"><img id="notePhotoPrev" alt="Photo to send" style="display:none;max-width:100%;max-height:160px;margin-top:8px;border-radius:10px"></div><div class="mbtns"><button class="m-ok" id="noteSubmit" type="button">Add Note</button><button class="m-cancel" id="noteCancel" type="button">Cancel</button></div></div><div class="mbtns" id="mScanCloseWrap"><button class="m-ok" id="mScanClose" type="button">Close</button></div></div></div>
 
 <div class="mbg" id="mSettingsAuth"><div class="msheet"><div class="mhandle"></div><div class="m-icon-wrap info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div class="m-title">Settings Locked</div><div class="m-desc">Enter the settings password to continue.</div><div class="fg"><label class="fg-label" for="setAuthPw">Password</label><div class="f-wrap"><input class="f-input" id="setAuthPw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter password"><button class="f-eye" id="setAuthEye" type="button" aria-label="Show password"><svg id="setAuthEyeIco" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><div class="err-box" id="setAuthErr">Incorrect password.</div><div class="mbtns"><button class="m-ok" id="setAuthOk" type="button">Unlock</button><button class="m-cancel" id="setAuthCancel" type="button">Cancel</button></div></div></div>
 
@@ -1522,7 +1526,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-13.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-13.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2029,6 +2033,8 @@ function showDrawings(j,fromQueue){
 function closeDwg(){modal('mDwg',false);if(dwgBackToQueue){dwgBackToQueue=false;modal('mNextQ',true);}}
 // DWG on a queue entry (Bending / Complete, 2026-11-12): the batch's drawings, no scan needed.
 // 2026-11-13 (Jay): tapping the batch entry shows its drawings and schedule PDF(s) to pick from.
+// DWG at Deburring / Complete (list #11): the picked batch's drawings straight away
+function batchDrawings(){const c=cbState();if(c){queueDrawings(c.batch,true);return;}beep('err');showFlash('bad','Scan a part or pick a batch first - or tap a part in the list to see its drawing');}
 async function queueDrawings(batch,fromBatch){
   if(!cfg.url||!navigator.onLine||serverDown){beep('err');showFlash('bad','Drawings need the server - it is not reachable right now');return;}
   try{
@@ -2040,6 +2046,7 @@ async function queueDrawings(batch,fromBatch){
 }
 async function lookupDrawings(uid){
   setDwgMode(false);
+  if(!cfg.url||!navigator.onLine||serverDown){beep('err');showFlash('bad','Drawings need the server - it is not reachable right now');return;}
   try{
     const res=await fetch(cfg.url+'/parts/drawings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,unique_id:uid,stage_number:cfg.stageNumber||undefined}),signal:AbortSignal.timeout(8000)});
     const j=await res.json().catch(()=>({}));
@@ -3390,7 +3397,7 @@ window.openScanDetail=async i=>{
   $('voidWarning').style.display='none';
   $('noteText').value='';$('noteTextReq').style.display='none';
   modal('mScan',true);
-  $('bRemakeDet').style.display='none';
+  $('bRemakeDet').style.display='none';$('bDwgDet').style.display='none';
 
   if(!noteCanAttach(p)){
     $('notesList').innerHTML='<div style="font-size:13px;color:var(--gray-500)">Notes aren\'t available for unregistered or manual entries.</div>';
@@ -3402,7 +3409,7 @@ window.openScanDetail=async i=>{
     $('bAddNote').style.display='none';$('bVoidPart').style.display='none';$('bUnvoidPart').style.display='none';
     return;
   }
-  $('bAddNote').style.display='block';$('bRemakeDet').style.display='block';
+  $('bAddNote').style.display='block';$('bRemakeDet').style.display='block';$('bDwgDet').style.display='block';
   $('bVoidPart').style.display=voidEligible(p)?'block':'none';
   $('bUnvoidPart').style.display=unvoidEligible(p)?'block':'none';
   $('notesList').innerHTML='<div style="font-size:13px;color:var(--gray-500)">Loading notes…</div>';
@@ -4307,16 +4314,18 @@ function cbRender(){
   $('cbProg').innerHTML=left.length?'<div class="cb-left"><span class="n">'+left.length+'</span><span class="of">of '+cbParts.length+' left</span></div>'
     +'<div class="cb-next">Next: <b>'+esc(nx.tag||nx.unique_id)+'</b>'+esc([nx.size,nx.sheet_no?'No. '+nx.sheet_no:'',nx.part_type].filter(Boolean).map(x=>' · '+x).join(''))+'</div>'
     :'<b>'+done+'</b> of '+cbParts.length+' scanned';
-  const doneRows=cbParts.filter(p=>p.done&&cbMatch(p)).map(p=>'<div class="cb-row done" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
-    +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
+  // tap the part = its drawings (Jay 2026-12-13, list #11)
+  const wBtn=p=>'<button type="button" class="w" data-d="'+esc(p.unique_id)+'" aria-label="Drawing of '+esc(p.tag||p.unique_id)+'"><div class="t">'+esc(p.tag||p.unique_id)+'<svg class="dwg-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>'
+    +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></button>';
+  const doneRows=cbParts.filter(p=>p.done&&cbMatch(p)).map(p=>'<div class="cb-row done" role="listitem">'+wBtn(p)
     +'<span class="cb-ok">&#10003; Scanned</span></div>').join(''); // scanned ones too, under the ones left (Jay 2026-12-08)
   if(!left.length){list.innerHTML='<div class="cb-all">All '+cbParts.length+' parts scanned'+(isCompleteStage()?' - the batch is ready for its packing slip.':' at this stage.')+'</div>'+doneRows;return;}
   const shown=left.filter(cbMatch);
   if(cbQ)$('cbProg').innerHTML+=' · showing '+(shown.length+cbParts.filter(p=>p.done&&cbMatch(p)).length);
-  list.innerHTML=(cbQ&&!shown.length&&!doneRows?'<div class="cb-none">No part matches "'+esc(cbQ)+'"</div>':'')+shown.map(p=>'<div class="cb-row" role="listitem"><div class="w"><div class="t">'+esc(p.tag||p.unique_id)+'</div>'
-    +'<div class="m">'+esc([p.size,p.part_type,p.sheet_no?'No. '+p.sheet_no:'',p.colour].filter(Boolean).join(' · '))+'</div></div>'
+  list.innerHTML=(cbQ&&!shown.length&&!doneRows?'<div class="cb-none">No part matches "'+esc(cbQ)+'"</div>':'')+shown.map(p=>'<div class="cb-row" role="listitem">'+wBtn(p)
     +'<button type="button" class="cb-dmg" data-u="'+esc(p.unique_id)+'" aria-label="Label of '+esc(p.tag||p.unique_id)+' is damaged">Label damaged</button></div>').join('')+doneRows;
   list.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const p=cbParts.find(x=>x.unique_id===b.dataset.u);if(p)cbDamaged(p,null);});
+  list.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>lookupDrawings(b.dataset.d));
 }
 async function cbLoad(batch,quiet){
   if(!cfg.url||!navigator.onLine||serverDown){if(!quiet)showFlash('bad','Picking a batch needs the server - it is not reachable right now');return false;}
