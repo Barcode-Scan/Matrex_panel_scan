@@ -574,6 +574,12 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 .cut-tag.prog{background:var(--amber-50);color:var(--amber-700)}
 .cut-tag.done{background:var(--green-50);color:var(--green-700)}
 .cut-tag.new{background:var(--gray-100);color:var(--gray-500)}
+/* Today's plan on the floor (Jay 2026-12-12, list #4 #13) + quick cut log (#12) */
+.cut-tag.plan{background:var(--blue-50);color:var(--blue-700)}
+.cut-tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.cut-quick-card{box-shadow:0 0 0 2px var(--blue-600),var(--shadow-sm)}
+.cut-quick-ok{margin-top:12px;min-height:52px}
+.cut-quick-ok.armed{box-shadow:0 0 0 4px var(--blue-100)}
 .cut-pos{flex-shrink:0;min-width:34px;height:34px;border-radius:10px;background:var(--gray-100);color:var(--gray-900);font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .cut-card.first{box-shadow:0 0 0 2.5px var(--blue-600),var(--shadow-sm)}
 .cut-card.first .cut-pos{background:var(--blue-600);color:#fff}
@@ -1468,7 +1474,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-12.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-12.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4234,7 +4240,7 @@ function cbCard(v,prev){
   return '<button type="button" class="cut-card tap'+(pos===1?' first':'')+'" data-b="'+esc(v.batch)+'" aria-label="Scan batch '+esc(v.batch)+'">'
     +(pos===1?'<div class="cut-first-lbl">Start first</div>':'')
     +'<div class="cut-head" style="justify-content:flex-start">'+(pos?'<div class="cut-pos">'+pos+'</div>':'')
-    +'<div style="flex:1;min-width:0"><div class="cut-batch">'+esc(v.batch)+'</div>'+(meta?'<div class="cut-meta">'+esc(meta)+'</div>':'')+'</div>'+tag+'</div>'
+    +'<div style="flex:1;min-width:0"><div class="cut-batch">'+esc(v.batch)+'</div>'+(meta?'<div class="cut-meta">'+esc(meta)+'</div>':'')+'</div><div class="cut-tags">'+(v.today?'<span class="cut-tag plan">Today\'s plan</span>':'')+tag+'</div></div>'
     +'<div class="cut-line"><span>Parts left here</span><span>'+left+' / '+v.total+'</span></div>'
     +'<div class="cut-bar'+(left===0?' done':'')+'" style="margin:6px 0 0"><div style="width:'+pct+'%"></div></div>'
     +(prev&&v.before!=null?'<div class="cut-line"><span>'+esc(prev)+'</span><span>'+(v.before>=v.total?'&#10003; '+v.total+' / '+v.total+' done':v.before+' / '+v.total)+'</span></div>':'')
@@ -4250,7 +4256,7 @@ async function cbOpenPick(){
     const j=await r.json().catch(()=>({}));
     if($('cbSearch').value.trim())return;
     if(!r.ok){$('cbPickMsg').textContent=j.error||'Could not load the queue - type the batch name.';return;}
-    $('cbPickMsg').textContent=j.queue&&j.queue.length?'Work in this order - #1 first. The office sets the order.':'Nothing in the queue - type the batch name.';
+    $('cbPickMsg').textContent=j.queue&&j.queue.length?(j.today_count?'Today\'s plan first ('+j.today_count+' batch'+(j.today_count===1?'':'es')+'), then the queue. #1 first.':'Work in this order - #1 first. The office sets the order.'):'Nothing in the queue - type the batch name.';
     $('cbPickList').innerHTML=(j.queue||[]).map((v,i)=>cbCard(Object.assign({position:i+1},v),j.prev)).join('');cbBindPick();
   }catch(e){$('cbPickMsg').textContent='Could not reach the server - check the Wi-Fi.';}
 }
@@ -4559,13 +4565,14 @@ function renderCutList(){
   else h+='<button type="button" class="cut-today-btn" onclick="openCutToday()"><span>&#128203; Cut sheet log</span><span aria-hidden="true">&#8250;</span></button>';
   h+='<label class="cut-check" style="border-top:none;padding-top:0"><input type="checkbox" '+(cutShowAll?'checked':'')+' onchange="cutShowAll=this.checked;loadCutBatches()"> Show finished batches too</label>';
   if(filtered)h+='<div class="cut-order-note"><b>Showing '+list.length+' of '+cutBatches.length+' batches</b></div>';
-  if(list.some(b=>b.queue_position))h+='<div class="cut-order-note">Cut in this order - #1 first. The office sets the order; it updates by itself.</div>';
+  const nPlan=list.filter(b=>b.today).length;
+  if(list.some(b=>b.queue_position))h+='<div class="cut-order-note">'+(nPlan?'<b>Today\'s plan first ('+nPlan+')</b>, then the queue. ':'')+'Cut in this order - #1 first. The office sets the order; it updates by itself.</div>';
   if(!list.length){
     h+='<div class="empty-box"><div class="et">'+(filtered?'No matching batches':'Nothing waiting to be cut')+'</div><div class="es">'+(filtered?'Try a different search or tap Clear.':'Batches appear here once they have material and sheet quantities in the Production Schedule.')+'</div></div>';
   }else{
     h+=list.map(b=>'<div class="cut-card tap'+(b.queue_position===1?' first':'')+'" onclick="openCutBatch(\''+esc(b.batch).replace(/'/g,"\\'")+'\')">'
       +(b.queue_position===1?'<div class="cut-first-lbl">Cut first</div>':'')
-      +'<div class="cut-head" style="justify-content:flex-start">'+(b.queue_position?'<div class="cut-pos">'+b.queue_position+'</div>':'')+'<div style="flex:1;min-width:0"><div class="cut-batch">'+esc(b.batch)+'</div><div class="cut-meta">'+esc([b.job_name,b.floor_or_work_order].filter(Boolean).join(' · '))+(b.target_finish?' · Due '+esc(String(b.target_finish).slice(0,10)):'')+(b.priority?' · <b style="color:var(--red-600)">'+esc(b.priority)+'</b>':'')+'</div></div>'+cutStatusTag(b.cut_status)+'</div>'
+      +'<div class="cut-head" style="justify-content:flex-start">'+(b.queue_position?'<div class="cut-pos">'+b.queue_position+'</div>':'')+'<div style="flex:1;min-width:0"><div class="cut-batch">'+esc(b.batch)+'</div><div class="cut-meta">'+esc([b.job_name,b.floor_or_work_order].filter(Boolean).join(' · '))+(b.target_finish?' · Due '+esc(String(b.target_finish).slice(0,10)):'')+(b.priority?' · <b style="color:var(--red-600)">'+esc(b.priority)+'</b>':'')+'</div></div><div class="cut-tags">'+(b.today?'<span class="cut-tag plan">Today\'s plan</span>':'')+cutStatusTag(b.cut_status)+'</div></div>'
       +b.lines.map(l=>'<div class="cut-line"><span>'+esc(l.material)+(l.finish?' · '+esc(l.finish):'')+'</span><span>'+(l.done?'✓ ':'')+l.cut+' / '+cutQty(l.programmed)+' sheets</span></div>').join('')
       +(b.queue_position&&b.material_ok===false?'<div class="cut-mat-warn">Material not confirmed by the office yet</div>':'')
       +(ovnRunsFor(b.batch).length?'<div class="cut-ovn-note">Running overnight · '+ovnRunsFor(b.batch).map(r=>r.planned+' sheets').join(' + ')+'</div>':'') // the button is inside the batch (Jay)
@@ -4816,6 +4823,13 @@ function renderCutBatch(keepInputs){
   h+='<div class="cut-card"><div class="fg" style="margin-bottom:0"><label class="fg-label" for="cutOperator">Your name <span class="fg-req">*</span></label>'
     +'<input class="fg-input" id="cutOperator" autocapitalize="words" placeholder="Who is cutting?" value="'+esc(lsGet(LS_CUT_OPERATOR)||'')+'"></div></div>';
 
+  // QUICK CUT LOG (Jay 2026-12-12, list #12): the schedule says how many sheets are left - tap twice to log them all as cut
+  const qk=b.lines.filter(l=>!l.done&&l.programmed>0&&l.remaining>0);
+  if(qk.length){const tot=qk.reduce((n,l)=>n+l.remaining,0);
+    h+='<div class="cut-card cut-quick-card"><div class="cut-mat">All cut?</div><div class="cut-meta">One button logs what the schedule still has and marks '+(qk.length===1?'it':'them')+' finished:</div>'
+      +qk.map(l=>'<div class="cut-line"><span>'+esc(l.material)+(l.finish?' \u00b7 '+esc(l.finish):'')+'</span><span>'+l.remaining+' sheet'+(l.remaining===1?'':'s')+'</span></div>').join('')
+      +'<button type="button" class="btn btn-solid cut-quick-ok" id="bCutQuick" data-label="All cut \u2013 save '+tot+' sheet'+(tot===1?'':'s')+'" onclick="cutQuickAll()">All cut \u2013 save '+tot+' sheet'+(tot===1?'':'s')+'</button>'
+      +'<div class="cut-meta" style="margin-top:8px">Cut only part, or a sheet damaged? Use the boxes below.</div></div>';}
   b.lines.forEach(l=>{
     const pct=l.done?100:(l.programmed?Math.min(100,Math.round(l.cut/l.programmed*100)):0);
     const open=!l.done||cutOpenLines.has(l.line_no);
@@ -4989,6 +5003,15 @@ function openCutPdf(id){
 const LS_CUT_LOTS='mx_cut_lots';
 const cutLotKey=l=>(String(l.material||'')+'|'+String(l.finish||'')).toUpperCase();
 function cutLotFor(l){return (lsGet(LS_CUT_LOTS)||{})[cutLotKey(l)]||'';}
+let cutQuickArm=0;
+function cutQuickAll(){
+  const b=cutCurrent,btn=$('bCutQuick');if(!b||!btn)return;
+  if(Date.now()-cutQuickArm>4000){cutQuickArm=Date.now();btn.textContent='Tap again to save';btn.classList.add('armed');
+    setTimeout(()=>{if(btn.isConnected&&cutQuickArm&&Date.now()-cutQuickArm>=4000){btn.textContent=btn.dataset.label;btn.classList.remove('armed');}},4100);return;}
+  cutQuickArm=0;
+  b.lines.filter(l=>!l.done&&l.programmed>0&&l.remaining>0).forEach(l=>{const c=$('cutCut'+l.line_no),f=$('cutFin'+l.line_no);if(c)c.value=l.remaining;if(f&&!f.disabled)f.checked=true;});
+  saveCutting();
+}
 async function saveCutting(){
   const b=cutCurrent;if(!b)return;
   const operator=($('cutOperator').value||'').trim();
