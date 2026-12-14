@@ -468,6 +468,15 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 .mbg.on{display:flex}
 .msheet{background:var(--white);border-radius:28px 28px 0 0;width:100%;max-width:480px;padding:8px 20px 40px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-lg)}
 .mhandle{width:36px;height:5px;background:var(--gray-200);border-radius:3px;margin:0 auto 20px}
+/* help cards per stage (Jay 2026-12-14, list #33): 3 pictures + a line each, opened with ? or once by itself */
+.cam-tools #helpBtn{min-width:48px;min-height:48px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);border-radius:10px;color:#fff;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.cam-tools #helpBtn:active{transform:scale(.96)}
+.hc-step{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--gray-200)}
+.hc-step:first-of-type{border-top:0}
+.hc-pic{flex:0 0 64px;height:64px;border-radius:16px;background:var(--blue-50);color:var(--blue-600);display:flex;align-items:center;justify-content:center;position:relative}
+.hc-n{position:absolute;top:-6px;left:-6px;width:24px;height:24px;border-radius:12px;background:var(--blue-600);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.hc-t{font-size:17px;font-weight:800;color:var(--gray-900);margin-bottom:2px}
+.hc-d{font-size:15px;line-height:1.45;color:var(--gray-700,#424245)}
 .m-icon-wrap{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
 .m-icon-wrap.danger{background:var(--red-50)}.m-icon-wrap.info{background:var(--blue-50)}.m-icon-wrap.warn{background:var(--amber-50)}
 .m-title{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--gray-900);text-align:center;margin-bottom:6px}
@@ -1041,6 +1050,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       <div class="cam-tools">
         <div id="camPickWrap" title="Change camera"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><path d="M15.5 12.5l-1.5-1.5-1.5 1.5"/><path d="M14 11v3a2 2 0 0 1-2 2h-1"/></svg><select id="camPick" aria-label="Change camera"></select></div>
         <button id="torchBtn" type="button">Torch</button>
+        <button id="helpBtn" type="button" onclick="showHelp()" aria-label="How to use this stage">?</button>
       </div>
       <div id="scanLine"></div>
       <div id="scanToast"><div class="stx"><div id="scanToastTxt"></div><div id="scanToastSub" class="stx-sub" style="display:none"></div></div></div>
@@ -1239,7 +1249,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       Back
     </button>
     <div class="sb-title"><div class="tb-name" style="font-size:16px" id="cutTitle">Cutting Log</div><div class="tb-date" id="cutSub">Pick a batch</div></div>
-    <div class="stage-tabs"><button type="button" class="on" onclick="openCuttingScreen()">&#9986; Cutting</button><button type="button" onclick="openDeliveryScreen()">&#128666; Delivery</button></div>
+    <div class="stage-tabs"><button type="button" class="on" onclick="openCuttingScreen()">&#9986; Cutting</button><button type="button" onclick="openDeliveryScreen()">&#128666; Delivery</button><button type="button" onclick="showHelp('cut')" aria-label="How to use the Cutting Log" style="font-weight:800">?</button></div>
     <div id="cutRightSpacer" style="width:70px;display:flex;justify-content:flex-end"><button class="tb-btn hr-btn" type="button" aria-label="Refresh - get the latest app and data" title="Refresh" onclick="hardRefresh()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button></div>
     <!-- Cut-stage tablet: same top bar as the Bending scan screen (refresh + menu), 2026-11-03 -->
     <div id="cutModeBtns" class="tb-right" style="display:none">
@@ -1418,6 +1428,12 @@ textarea.ps-line{resize:vertical;min-height:44px}
   <div id="cbPickList"></div>
   <div class="mbtns"><button class="m-cancel" id="cbPickClose" type="button">Close</button></div>
 </div></div>
+<!-- help card for this phone's stage (Jay 2026-12-14, list #33) -->
+<div class="mbg" id="mHelp"><div class="msheet" role="dialog" aria-modal="true" aria-labelledby="hcTitle"><div class="mhandle"></div>
+  <div class="m-title" id="hcTitle">How to use this stage</div>
+  <div id="hcSteps"></div>
+  <div class="mbtns"><button class="btn btn-solid" type="button" onclick="$('mHelp').classList.remove('on')">Got it</button></div>
+</div></div>
 <!-- Complete: a damaged label marked scanned by hand - only with a photo of the label (Jay 2026-12-07) -->
 <div class="mbg" id="mCbDmg"><div class="msheet"><div class="mhandle"></div>
   <div class="m-title">Label damaged</div>
@@ -1539,7 +1555,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -1804,6 +1820,58 @@ function refreshStagePill(){
   refreshCuttingButton();
   if(match&&cfg.stageType!==match.stage_type){cfg.stageType=match.stage_type||'scan';lsSet(LS.cfg,cfg);}
   applyCutMode();
+  helpAuto();
+}
+// ── HELP CARD PER STAGE (Jay 2026-12-14, user-needs list #33 "new staff learn alone"): three pictures with one line
+// each, for the stage this phone is set to. The ? button opens it; the first time a phone is set to a stage it opens
+// once by itself (remembered on the phone).
+const HC_PIC={
+  list:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
+  scan:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
+  photo:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  skid:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="10" rx="1"/><path d="M2 18h20M5 18v3M12 18v3M19 18v3"/></svg>',
+  sheet:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 12h9v7M12 12V5"/></svg>',
+  save:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>'
+};
+function helpKind(){
+  if(!cfg.stageNumber)return null;
+  if(isCuttingStage())return'cut';
+  if(isCompleteStage())return'complete';
+  const s=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);
+  return /^bend/i.test(String(s&&s.stage_name||''))?'bending':'scan';
+}
+function helpCard(kind){
+  const s=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber),name=s?s.stage_name:'this stage';
+  const pickBatch=['list','Pick the batch','Tap <b>Next in queue</b> and tap the batch. Or just scan a label - the list moves to its batch by itself.'];
+  const odd=['photo','Label will not scan?','Hold it still for 2 seconds. Still nothing? Tap the part in the list and take a photo of the label.'];
+  return{
+    cut:{t:'Cutting Log - how to',s:[
+      ['list','Pick the batch','Search by batch, job or floor, then tap the batch you are cutting.'],
+      ['sheet','Enter what you cut','For each material: <b>Full sheets cut now</b> (or Cut all remaining). Used an offcut? Tap it under <b>Offcuts used</b>. Ruined a sheet? Put it in damaged.'],
+      ['save','Save','Tap <b>Save Cutting Log</b>. When the whole batch is cut, tick <b>Batch cutting done</b> before saving.']]},
+    scan:{t:name+' - how to',s:[pickBatch,
+      ['scan','Scan every part','Point the camera at the label. Green = counted. <b>Already</b> = scanned before, nothing to do. Red = stop and check the part.'],odd]},
+    bending:{t:name+' - how to',s:[['list','Pick the press and the batch','Tap your press (<b>Break Press 1</b> or <b>2</b>). Then tap <b>Next in queue</b> and tap the batch - or just scan a label.'],
+      ['scan','Scan every part you bend','Green = counted. <b>Already</b> = scanned before. Red = stop and check. Tap <b>DWG</b> to see the drawing.'],odd]},
+    complete:{t:name+' - how to',s:[['list','Pick the batch','Tap <b>Next in queue</b> and tap the batch you are packing.'],
+      ['skid','Skid, then scan','Check the <b>SKID</b> number. Starting a new skid? Tap <b>+ New Skid</b>. Scan each panel as it goes on the skid.'],
+      ['photo','Every part scanned','Label damaged? Tap the part in the list and take a photo of the label. When every part is scanned, the office can make the packing slip.']]}
+  }[kind];
+}
+function showHelp(kind){
+  kind=kind||helpKind();
+  const c=helpCard(kind||'scan');
+  $('hcTitle').textContent=c.t;
+  $('hcSteps').innerHTML=c.s.map((x,i)=>'<div class="hc-step"><div class="hc-pic"><span class="hc-n">'+(i+1)+'</span>'+HC_PIC[x[0]]+'</div><div style="min-width:0"><div class="hc-t">'+esc(x[1])+'</div><div class="hc-d">'+x[2]+'</div></div></div>').join('');
+  $('mHelp').classList.add('on');
+}
+function helpAuto(){
+  const k=helpKind();if(!k)return;
+  let seen=false;try{seen=localStorage.getItem('mx_help_seen_'+k)==='1';}catch(e){}
+  if(seen)return;
+  setTimeout(()=>{if(helpKind()!==k||document.querySelector('.mbg.on'))return;
+    try{localStorage.setItem('mx_help_seen_'+k,'1');}catch(e){}
+    showHelp(k);},1200);
 }
 // ── CUT-ONLY MODE — a phone set to the Cut stage (a 'cutting' stage: logged
 // per material/finish, never by scanning tags) only gets the Cutting Log:
