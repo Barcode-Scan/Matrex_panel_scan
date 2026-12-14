@@ -33,7 +33,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
      silently falls back to an auto-generated tile using the page title's
      first letter, which is exactly the plain "M" this replaces. -->
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Matrex Panel Scan</title>
+<title>Matrex Production Scan</title>
 <style>
 :root{
   --white:#FFFFFF;--bg:#F5F5F7;--gray-100:#F5F5F7;--gray-200:#E8E8ED;
@@ -940,7 +940,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
         </svg>
       </div>
       <div class="splash-name">MATREX</div>
-      <div class="splash-sub">Panel Scan System</div>
+      <div class="splash-sub">Production Scan &amp; Tracking</div>
       <div class="splash-bar" aria-hidden="true"><span></span></div>
       <div id="lockOpening" role="status">Opening…</div>
     </div>
@@ -1576,7 +1576,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.6';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.7';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
