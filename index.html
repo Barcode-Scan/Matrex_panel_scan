@@ -2,6 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+// 2026-12-14 (blank white page on the floor phones): get the fixed offline helper (sw.js) FIRST THING. The old helper
+// cut the page off on slow Wi-Fi before the register line at the bottom ran, so those phones never got the fix.
+// When the new helper takes over a page that did not finish starting, reload once to open the full app.
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(window.mxBooted)return;
+    try{if(sessionStorage.getItem('mx_sw_swap'))return;sessionStorage.setItem('mx_sw_swap','1');}catch(e){return;}
+    location.reload();
+  });
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Matrex Scan">
@@ -1526,7 +1539,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-13.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -5953,6 +5966,7 @@ document.addEventListener('visibilitychange',()=>{try{if(document.visibilityStat
 diag('app_start',APP_VERSION+' · start: '+startWhy()+' · '+(navigator.onLine?'online':'offline')+' · '+scans.length+' scans today, '+unverifiedCount()+' waiting · '+navigator.userAgent.slice(0,120));
 setTimeout(flushDiag,2000);
 if('serviceWorker' in navigator && isSecure())navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.mxBooted=1; // the app got to the end of its start-up (the early helper check above only reloads a page that did not)
 if(cfg.url){registerDevice();reconcileUnverified();}
 // picks up passwords / settings an Admin changed when the app comes back to the front (at most every 2 min)
 let lastCheckIn=Date.now();
