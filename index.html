@@ -15,7 +15,13 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   });
 }
 </script>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" id="mxViewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<script>
+// DISPLAY ZOOM (Jay 2026-12-14, PHONE_MATREX_2 "font looks too big"): an iPhone set to Display Zoom > Larger Text reports a
+// 320-wide screen at 3x, so the app is drawn ~20% bigger than on the other phones. Lay it out 375 wide instead - the phone
+// scales it to fit, and it looks like every other phone.
+(function(){try{var w=Math.min(screen.width,screen.height);if(w<=330&&(window.devicePixelRatio||1)>=3&&/iPhone/.test(navigator.userAgent)){document.getElementById('mxViewport').setAttribute('content','width=375, user-scalable=no');}}catch(e){}})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Matrex Scan">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src *; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'">
@@ -1563,7 +1569,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.5';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
