@@ -1101,7 +1101,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
       <div class="cb-list" id="cbList" role="list"></div>
     </div>
     <!-- Complete: what to pack next, from the Daily Planner's Complete queue (2026-11-12); tapping a batch picks it to scan (Jay 2026-12-08: "use the Next in queue button") -->
-    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" onclick="batchDrawings()" aria-label="Drawings of this batch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>DWG</button><button type="button" class="dwg-btn" onclick="cbOpenPick()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
+    <div class="dwg-row" id="nqRowComplete" style="display:none"><button type="button" class="dwg-btn" id="bDwgNq" onclick="batchDrawings()" aria-label="Drawings of this batch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>DWG</button><button type="button" class="dwg-btn" onclick="cbOpenPick()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg>Next in queue</button></div>
 
     <!-- Complete stage only: which skid the next scanned panels go on. -->
     <div class="skid-row" id="skidRow" style="display:none">
@@ -1563,7 +1563,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.4';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -2064,7 +2064,8 @@ function setSkid(c){cfg.cskid=c;lsSet(LS.cfg,cfg);refreshSkidRow();}
 // the PDF. That scan is NOT recorded. One lookup per tap.
 let dwgMode=false;
 function refreshDwgRow(){
-  const nq=$('nqRowComplete');if(nq){let c=false;try{c=isBatchPickStage()&&!isMachineRequiredStage();}catch(e){}nq.style.display=c?'':'none';} // Bending has its own Next in queue beside DWG
+  const nq=$('nqRowComplete');if(nq){let c=false;try{c=isBatchPickStage()&&!isMachineRequiredStage();}catch(e){}nq.style.display=c?'':'none';}
+  const nd=$('bDwgNq');if(nd){let deb=false;try{const s=stageOptionsCache.find(x=>x.stage_number===cfg.stageNumber);deb=!!(s&&/deburr/i.test(s.stage_name));}catch(e){}nd.style.display=deb?'none':'';} // Deburring needs no drawings (Jay 2026-12-14) - Next in queue takes the full row // Bending has its own Next in queue beside DWG
   const r=$('dwgRow');if(!r)return;
   let on=false;try{on=isMachineRequiredStage();}catch(e){}
   r.style.display=on?'':'none';
