@@ -350,7 +350,7 @@ button.nq-item:active{transform:scale(.98)}
 .camsize-slider{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--gray-200);outline:none;margin:10px 0}
 .camsize-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:var(--blue-600);cursor:pointer;border:3px solid var(--white);box-shadow:var(--shadow-sm)}
 .camsize-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--blue-600);cursor:pointer;border:3px solid var(--white);box-shadow:var(--shadow-sm)}
-#cam{width:100%;height:100%;object-fit:cover;display:block}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block} /* pinned to the box edges: on some iPhones height:100% fell back to the video's own shape - a narrow strip (Jay 2026-12-14) */
 #aim{position:absolute;left:5%;right:5%;top:15%;bottom:15%;border:2px solid rgba(255,255,255,.85);border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.42)}
 .aim-c{position:absolute;width:18px;height:18px;border-color:#0071E3;border-style:solid}
 .aim-tl{top:-2px;left:-2px;border-width:3px 0 0 3px;border-radius:3px 0 0 0}
@@ -471,6 +471,13 @@ body.ho-scan #dlvScanFoot button+button{display:none}
 /* help cards per stage (Jay 2026-12-14, list #33): 3 pictures + a line each, opened with ? or once by itself */
 .cam-tools #helpBtn{min-width:48px;min-height:48px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);border-radius:10px;color:#fff;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
 .cam-tools #helpBtn:active{transform:scale(.96)}
+/* Scanner + Stage on ONE row on every phone (Jay 2026-12-14: PHONE_MATREX_2 wrapped them onto two lines) */
+.pill-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.pill-pair{display:flex;gap:8px;flex-wrap:nowrap;min-width:0;max-width:100%}
+.pill-pair .eng-pill{flex:0 1 auto;min-width:0;white-space:nowrap}
+.pill-pair .eng-pill .eng-val{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pill-row .batch-progress-badge{flex:0 0 auto;margin-left:auto}
+@media (max-width:389px){.pill-row,.pill-pair{gap:6px}.pill-pair .eng-pill{padding:6px 10px;gap:5px}.cam-tools{gap:4px}.cam-tools #helpBtn{min-width:44px;min-height:44px}#torchBtn,.cam-tools #torchBtn{min-width:56px;min-height:44px;padding:6px 10px}}
 .hc-step{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--gray-200)}
 .hc-step:first-of-type{border-top:0}
 .hc-pic{flex:0 0 64px;height:64px;border-radius:16px;background:var(--blue-50);color:var(--blue-600);display:flex;align-items:center;justify-content:center;position:relative}
@@ -1026,7 +1033,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
     <!-- SCAN SCREEN ORDER (Jay, 2026-11-12): Scanner / Stage line, then the camera,
          its size slider and the scan result line; machines (Break Press), DWG /
          Next in queue, skid row and counters sit under it. -->
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="pill-row"><div class="pill-pair">
       <div class="eng-pill" id="engPill" style="margin-bottom:12px">
         <div class="eng-dot"></div>
         <span style="color:var(--gray-500)">Scanner</span>
@@ -1036,6 +1043,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
         <div class="eng-dot"></div>
         <span style="color:var(--gray-500)">Stage</span>
         <span class="eng-val" id="stageVal"></span>
+      </div>
       </div>
       <div class="batch-progress-badge" id="batchProgressBadge" style="display:none"></div>
     </div>
@@ -1555,7 +1563,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-14.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -6031,7 +6039,7 @@ function startWhy(){
   return out.join(', ')||'unknown';
 }
 document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='hidden')localStorage.setItem('mx_hidden_at',String(Date.now()));else localStorage.removeItem('mx_hidden_at');}catch(e){}});
-diag('app_start',APP_VERSION+' · start: '+startWhy()+' · '+(navigator.onLine?'online':'offline')+' · '+scans.length+' scans today, '+unverifiedCount()+' waiting · '+navigator.userAgent.slice(0,120));
+diag('app_start',APP_VERSION+' · start: '+startWhy()+' · '+(navigator.onLine?'online':'offline')+' · '+scans.length+' scans today, '+unverifiedCount()+' waiting · '+'screen '+innerWidth+'x'+innerHeight+'@'+(devicePixelRatio||1)+' text '+parseFloat(getComputedStyle(document.documentElement).fontSize)+'px '+navigator.userAgent.slice(0,120));
 setTimeout(flushDiag,2000);
 if('serviceWorker' in navigator && isSecure())navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.mxBooted=1; // the app got to the end of its start-up (the early helper check above only reloads a page that did not)
