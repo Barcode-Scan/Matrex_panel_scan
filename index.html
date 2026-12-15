@@ -1576,7 +1576,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-14.7';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-15.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4452,6 +4452,10 @@ const notCutShown={};
 function showNotCut(d){
   const b=d.batch||'?',sh=d.sheets_programmed?d.sheets_cut+' of '+d.sheets_programmed+' sheets':d.sheets_cut+' sheets';
   const why=d.cut_status==='in_progress'?'only partly cut in the Cut sheet log ('+sh+')':'not in the Cut sheet log yet - nothing cut';
+  // Bending (Jay 2026-12-15): the supervisor updates the Cut sheet log first; until then the scan is refused
+  if(d.at==='bending'){showFlash('bad','NOT CUT YET - '+b+' is '+why+'. Please reach out to your supervisor to update the cut sheet log before bending stage scan. Not recorded.');
+    if(Date.now()-(notCutShown[b]||0)>120000){notCutShown[b]=Date.now();setTimeout(()=>alert('Batch '+b+' - cut sheet log not complete\n\nThe Cut sheet log shows it '+why+'.\n\nPlease reach out to your supervisor to update the cut sheet log before bending stage scan.\n\nThis part was NOT recorded.'),50);}
+    return;}
   showFlash('bad','NOT CUT YET - '+b+' is '+why+'. Ask the cutting team to log it, then scan again. Not recorded.');
   if(Date.now()-(notCutShown[b]||0)>120000){notCutShown[b]=Date.now();setTimeout(()=>alert('Batch '+b+' is not cut yet\n\nThe Cut sheet log shows it '+why+'.\n\nAsk the cutting team to update the Cut sheet log for '+b+' before you start scanning it at Deburring. This part was NOT recorded.'),50);}
 }
