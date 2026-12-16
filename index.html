@@ -1577,7 +1577,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-16.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-16.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -3874,13 +3874,14 @@ function renderBatchCards(q){
   const groups={};
   rows.forEach(b=>{(groups[b.job_name||'No Job Assigned']=groups[b.job_name||'No Job Assigned']||[]).push(b);});
 
-  $('batchContent').innerHTML=Object.keys(groups).sort().map(g=>{
+  // jobs and batches in number order: 2ROB-F2 before 2ROB-F10 (Jay 2026-12-16)
+  $('batchContent').innerHTML=Object.keys(groups).sort((x,y)=>String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'})).map(g=>{
     // Done batches sink to the bottom of their job group - a finished
     // batch is the least useful thing to be looking at on a shop-floor
     // status list, so it shouldn't sit above ones still being worked.
     // Sort is stable, so everything else keeps the server's order
     // (newest-added first) exactly as before.
-    const items=groups[g].slice().sort((a,b)=>(batchState(a)==='complete')-(batchState(b)==='complete'));
+    const items=groups[g].slice().sort((a,b)=>(batchState(a)==='complete')-(batchState(b)==='complete')||String(a.batch||'').localeCompare(String(b.batch||''),undefined,{numeric:true,sensitivity:'base'}));
     const itemsHtml=items.map(b=>{
       const state=batchState(b);
       const stateLabel=state==='complete'?'Done':state==='progress'?'Working On It':'Not Started';
@@ -3908,7 +3909,7 @@ function renderBatchCards(q){
 }
 function populateFilterOptions(){
   [['filtJob','job_name'],['filtMaterial','material'],['filtFinish','finish'],['filtTasked','tasked']].forEach(([id,key])=>{
-    const values=[...new Set(batchListCache.map(b=>b[key]).filter(Boolean))].sort();
+    const values=[...new Set(batchListCache.map(b=>b[key]).filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'}));
     const current=batchFilters[key];
     $(id).innerHTML='<option value="">All</option>'+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
     $(id).value=current;
