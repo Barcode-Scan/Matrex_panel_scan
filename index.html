@@ -920,6 +920,7 @@ textarea.ps-line{resize:vertical;min-height:44px}
 .ovn-pick input{width:24px;height:24px;flex:none;margin-top:2px}
 .ovn-pick small{display:block;color:var(--gray-500);font-size:13px;margin-top:2px}
 .ovn-notice{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;border:1.5px solid #F6C453}
+.cut-bent{display:block;width:100%;text-align:left;cursor:pointer;font:inherit} /* bent before the cut was logged (2026-12-16) */
 #flash.float{position:fixed;top:calc(76px + env(safe-area-inset-top));left:12px;right:12px;max-width:616px;margin:0 auto;z-index:70;box-shadow:var(--shadow-lg)}
 </style>
 </head>
@@ -1576,7 +1577,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-15.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-16.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4768,12 +4769,17 @@ function openCuttingScreen(){
   show('scrCutting');
   $('cutContent').innerHTML='<div class="empty-box"><div class="es">Loading batches…</div></div>';
   flushCutQueue();
-  loadCutBatches().then(()=>ovnMorningCheck()); // morning: the overnight log first (2026-11-12)
+  loadCutBatches().then(()=>{
+    // bent at Bending but not logged as cut (Jay 2026-12-16): ask every time the Cut screen opens, until it is logged
+    if(cutBent.length)alert('Bent but not logged as cut:\n\n'+cutBent.map(b=>b.batch+' - '+b.cut_text).join('\n')+'\n\nThese batches are already at Bending. Open each one and log the sheets that were cut.');
+    ovnMorningCheck(); // morning: the overnight log first (2026-11-12)
+  });
 }
 async function loadCutBatches(){
   try{
     const d=await cutGet('/cutting/batches'+(cutShowAll?'?all=1':''));
     cutBatches=d.batches||[];
+    cutBent=d.bent_not_cut||[]; // bent before the cut was logged (Jay 2026-12-16)
     try{await ovnFetch();}catch(e){/* older server: no overnight runs */}
     if(cutView==='list')renderCutList();
   }catch(e){
@@ -4812,6 +4818,7 @@ function renderCutList(){
   const pending=cutQueue().length;
   let h='';
   if(cutMsg){h+='<div class="cut-msg '+cutMsg.kind+'">'+esc(cutMsg.text)+'</div>';}
+  cutBent.forEach(b=>{h+='<button type="button" class="cut-msg err cut-bent" onclick="openCutBatch(\''+esc(b.batch).replace(/\'/g,"\\'")+'\')"><b>Bent but not logged as cut: '+esc(b.batch)+'</b><br>'+esc(b.cut_text)+' - '+b.parts+' part'+(b.parts===1?'':'s')+' scanned at Bending. Tap to log the cut.</button>';});
   if(pending)h+='<div class="cut-msg warn">'+pending+' cutting entr'+(pending===1?'y is':'ies are')+' saved on this phone and will send automatically when the server is reachable.</div>';
   // overnight (2026-11-12): the morning log not done yet / what is running tonight
   if(isCuttingStage()&&!ovnCheckedToday()&&new Date().getHours()>=5)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
@@ -4836,6 +4843,7 @@ function renderCutList(){
   }
   $('cutContent').innerHTML=h;
 }
+let cutBent=[];
 function openCutBatch(batch){
   if(cutAddDay)cutFromToday=true; // Back returns to that day's log
   cutView='detail';cutMsg=null;cutOpenLines=new Set();
