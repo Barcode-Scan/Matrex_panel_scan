@@ -1577,7 +1577,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-16.3';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-17.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4774,7 +4774,7 @@ function openCuttingScreen(){
     // bent at Bending but not logged as cut (Jay 2026-12-16): ask every time the Cut screen opens, until it is logged
     // Deburring too (Jay 2026-12-16): the stage that scanned it is named
     if(cutBent.length)alert('Scanned before the cut was logged:\n\n'+cutBent.map(b=>b.batch+' - at '+(b.stage||'Bending')+' - '+b.cut_text).join('\n')+'\n\nThese batches are already past cutting. Open each one and log the sheets that were cut.');
-    ovnMorningCheck(); // morning: the overnight log first (2026-11-12)
+    // overnight cutting removed (Jay 2026-12-17) - no morning overnight log
   });
 }
 async function loadCutBatches(){
@@ -4782,7 +4782,6 @@ async function loadCutBatches(){
     const d=await cutGet('/cutting/batches'+(cutShowAll?'?all=1':''));
     cutBatches=d.batches||[];
     cutBent=d.bent_not_cut||[]; // bent before the cut was logged (Jay 2026-12-16)
-    try{await ovnFetch();}catch(e){/* older server: no overnight runs */}
     if(cutView==='list')renderCutList();
   }catch(e){
     if(cutView==='list')$('cutContent').innerHTML='<div class="cut-msg err">'+esc(e.message)+'</div>';
@@ -4823,7 +4822,7 @@ function renderCutList(){
   cutBent.forEach(b=>{h+='<button type="button" class="cut-msg err cut-bent" onclick="openCutBatch(\''+esc(b.batch).replace(/\'/g,"\\'")+'\')"><b>Not logged as cut: '+esc(b.batch)+'</b><br>'+esc(b.cut_text)+' - '+b.parts+' part'+(b.parts===1?'':'s')+' scanned at '+esc(b.stage||'Bending')+'. Tap to log the cut.</button>';});
   if(pending)h+='<div class="cut-msg warn">'+pending+' cutting entr'+(pending===1?'y is':'ies are')+' saved on this phone and will send automatically when the server is reachable.</div>';
   // overnight (2026-11-12): the morning log not done yet / what is running tonight
-  if(isCuttingStage()&&!ovnCheckedToday()&&new Date().getHours()>=5)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
+  if(false)h+='<button type="button" class="cut-msg warn ovn-notice" onclick="ovnMorningCheck(true)"><b>Overnight cutting log not done yet.</b> Tap to log what ran overnight before today\'s cutting.</button>';
   const ovTonight=[...new Set(ovnRuns.map(r=>r.batch))];
   if(ovTonight.length)h+='<div class="cut-msg ok"><b>Running overnight:</b> '+ovTonight.map(esc).join(', ')+' - log what it cut when the morning shift starts.</div>';
   if(cutAddDay)h+='<div class="cut-msg warn"><b>Adding a forgotten cut to '+esc(cutDayName(cutAddDay))+'.</b> Pick the batch that was cut that day. <button type="button" class="cut-clear" onclick="cutAddCancel()" style="margin-left:6px">Cancel</button></div>';
@@ -4938,6 +4937,7 @@ function ovnGate(html,canClose){
 }
 function ovnClose(){ovnState=null;const g=$('ovnGate');if(g)g.style.display='none';}
 function ovnBatchTag(batch){
+  return ''; // "Leave running overnight" removed (Jay 2026-12-17)
   const rs=ovnRunsFor(batch);
   if(!rs.length)return '<button type="button" class="cut-ovn-btn" onclick="event.stopPropagation();ovnStartDlg(\''+esc(batch).replace(/'/g,"\\'")+'\')">Leave running overnight</button>';
   return '<div class="cut-ovn-on" onclick="event.stopPropagation()"><span><b>Running overnight</b> · '+rs.map(r=>r.planned+' sheets').join(' + ')+' since '+esc(new Date(rs[0].started_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</span><button type="button" onclick="ovnCancel(\''+esc(batch).replace(/'/g,"\\'")+'\')">Cancel</button></div>';
@@ -4979,6 +4979,7 @@ async function ovnCancel(batch){
 }
 // Next morning: cannot go on to today's cutting until the overnight log is done.
 async function ovnMorningCheck(force){
+  return; // overnight cutting removed (Jay 2026-12-17) - no "Good morning" overnight question
   if(!isCuttingStage()||!cfg.url||(ovnState&&ovnState.step!=='start'))return;
   if(!force&&(ovnCheckedToday()||new Date().getHours()<5))return;
   let d=null;try{d=await ovnFetch();}catch(e){d=null;}
