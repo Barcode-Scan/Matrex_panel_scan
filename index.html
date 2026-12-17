@@ -1577,7 +1577,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-17.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-17.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4759,7 +4759,25 @@ async function flushCutQueue(){
 window.addEventListener('online',flushCutQueue);
 setInterval(()=>{if(cutQueue().length&&navigator.onLine)flushCutQueue();},60000);
 // The office can reorder the cutting queue at any time: refresh the list while it's showing.
-setInterval(()=>{if(cutView==='list'&&$('scrCutting').classList.contains('on')&&document.visibilityState==='visible'&&!(($('cutSearchInp').value||'').trim()&&document.activeElement===$('cutSearchInp')))loadCutBatches();},30000);
+setInterval(()=>{if(cutView==='list'&&$('scrCutting').classList.contains('on')&&document.visibilityState==='visible'&&!(($('cutSearchInp').value||'').trim()&&document.activeElement===$('cutSearchInp')))loadCutBatches().then(()=>cutBentNotify());},30000);
+// CUT SHEET LOG NOTICE (Jay 2026-12-17): the same message as the 'Update the Cut sheet log' email, on every phone set to Cut.
+// A batch scanned at Deburring / Bending before its cut was logged pops up with a beep + buzz as soon as the phone
+// sees it (list refresh 30 s, other Cut screens every 2 min), then again every 30 min until the cut is logged.
+const LS_CUTBENT_SEEN='mx_cutbent_seen',CUTBENT_AGAIN=30*60000;
+function cutBentNotify(all){
+  if(!isCuttingStage()||document.visibilityState!=='visible')return;
+  const seen=lsGet(LS_CUTBENT_SEEN)||{},now=Date.now();
+  Object.keys(seen).forEach(k=>{if(!cutBent.some(b=>b.batch===k))delete seen[k];}); // logged = forgotten
+  const due=cutBent.filter(b=>all||now-(seen[b.batch]||0)>CUTBENT_AGAIN);
+  due.forEach(b=>{seen[b.batch]=now;});lsSet(LS_CUTBENT_SEEN,seen);
+  if(!due.length)return;
+  try{beep('err');if(navigator.vibrate)navigator.vibrate([300,150,300]);}catch(e){}
+  const txt='UPDATE THE CUT SHEET LOG\n\n'+due.map(b=>b.batch+(b.job_name?' ('+b.job_name+(b.floor_or_work_order?', floor / WO '+b.floor_or_work_order:'')+')':'')+'\nis being scanned at '+(b.stage||'Bending')+', but the Cut sheet log shows it '+b.cut_text+'.').join('\n\n')+'\n\n';
+  const onList=cutView==='list'&&$('scrCutting').classList.contains('on');
+  setTimeout(()=>{if(onList){if(confirm(txt+'Open '+due[0].batch+' now to log the sheets that were cut?'))openCutBatch(due[0].batch);}else alert(txt+'Open it from the Cutting Log list (red at the top) and log the sheets that were cut.');},60);
+}
+setInterval(async()=>{if(!isCuttingStage()||!cfg.url||document.visibilityState!=='visible')return;if(cutView==='list'&&$('scrCutting').classList.contains('on'))return;
+  try{const d=await cutGet('/cutting/batches');cutBent=d.bent_not_cut||[];cutBentNotify();}catch(e){}},120000);
 
 function openCuttingScreen(){
   stopScanner();
@@ -4773,7 +4791,7 @@ function openCuttingScreen(){
   loadCutBatches().then(()=>{
     // bent at Bending but not logged as cut (Jay 2026-12-16): ask every time the Cut screen opens, until it is logged
     // Deburring too (Jay 2026-12-16): the stage that scanned it is named
-    if(cutBent.length)alert('Scanned before the cut was logged:\n\n'+cutBent.map(b=>b.batch+' - at '+(b.stage||'Bending')+' - '+b.cut_text).join('\n')+'\n\nThese batches are already past cutting. Open each one and log the sheets that were cut.');
+    cutBentNotify(true); // same notice as the email, every time the Cut screen opens (Jay 2026-12-17)
     // overnight cutting removed (Jay 2026-12-17) - no morning overnight log
   });
 }
