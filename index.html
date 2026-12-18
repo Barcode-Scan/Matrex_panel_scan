@@ -1577,7 +1577,7 @@ let deviceStatus='UNKNOWN'; // UNKNOWN | PENDING | APPROVED | REVOKED
 // log keeps short notes (tag check timed out / failed, upload failed or
 // slow, server not reachable) on the phone and sends them to the server
 // when it can - so a phone that "does nothing" can be looked at remotely.
-const APP_VERSION='2026-12-17.2';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
+const APP_VERSION='2026-12-18.1';try{document.getElementById('splashVer').textContent='Version '+APP_VERSION;}catch(e){}
 const LS_DIAG='mx_diag_queue';
 function diag(event,detail){
   try{
@@ -4737,10 +4737,12 @@ async function cutPost(payload){
     // A 404 with no reason means the server doesn't have the Cutting Log yet (not restarted
     // since the update) - keep the save on the phone rather than throwing it away.
     if(r.status===404&&!j.error)return{ok:false,permanent:false,error:'Server not updated yet'};
-    if(r.status>=400&&r.status<500)return{ok:false,permanent:true,error:j.error||('HTTP '+r.status)};
+    if(r.status>=400&&r.status<500)return{ok:false,permanent:true,error:j.error||('HTTP '+r.status),code:j.code,info:j};
     return{ok:false,permanent:false,error:'Server error (HTTP '+r.status+')'};
   }catch(e){return{ok:false,permanent:false,error:'No connection'};}
 }
+function cutWhen(x){const d=new Date(x);return isNaN(d)?'?':d.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
+function cutLoggedBy(rows){const s=(rows||[]).filter(e=>!e.voided_at&&e.sheets_cut>0).map(e=>e.sheets_cut+' sheet'+(e.sheets_cut===1?'':'s')+' logged by '+(e.operator||'?')+', '+cutWhen(e.cut_at));return s.length?s.slice(0,4).join('; ')+(s.length>4?' …':''):'already logged';}
 let cutFlushing=false;
 async function flushCutQueue(){
   if(cutFlushing||!cfg.url)return;
@@ -4750,6 +4752,16 @@ async function flushCutQueue(){
     while(q.length){
       const r=await cutPost(q[0]);
       if(!r.ok&&!r.permanent)break;           // still offline - try again later
+      // already cut (Jay 2026-12-18): ask - overwrite the earlier entry with this one, or drop this one
+      if(!r.ok&&r.code==='OVER_SCHEDULE'&&!q[0].overwrite){
+        if(document.visibilityState!=='visible')break; // ask when someone is looking
+        const p=q[0],e=(p.entries||[]).find(x=>x.line_no===r.info.line_no)||{};
+        if(confirm('THIS CUT SHEET LOG IS ALREADY UPDATED\n\nBatch '+p.batch+' is already cut: '+(r.info.material||'')+' - '+cutLoggedBy(r.info.logged)+'.\n\nThis phone also has a cut saved by '+(p.operator||'?')+' on '+cutWhen(p.cut_at)+': '+(e.sheets_cut||0)+' sheet(s).\n\nOverwrite the earlier entry with the one saved on this phone? Tap OK only if the earlier entry was wrong.\nCancel = keep the earlier entry and delete the one on this phone.')){
+          q[0]={...p,overwrite:true};lsSet(LS_CUT_QUEUE,q);continue;
+        }
+        cutMsg={kind:'ok',text:'Kept the earlier cut sheet log for '+p.batch+'. The copy saved on this phone was removed.'};
+        q=q.slice(1);lsSet(LS_CUT_QUEUE,q);continue;
+      }
       if(!r.ok)cutMsg={kind:'err',text:'A saved cutting entry for '+q[0].batch+' was rejected: '+r.error};
       q=q.slice(1);lsSet(LS_CUT_QUEUE,q);
     }
@@ -5086,7 +5098,7 @@ function cutStepper(id,label,hint){
     +'<button type="button" onclick="cutStep(\''+id+'\',1)" aria-label="More">+</button></div></div>';
 }
 // + on "Full sheets cut" stops at the sheets the schedule still has (Jay 2026-11-13: extra ruined sheets go under Damaged)
-function cutStep(id,d){const el=$(id);let mx=999;const m=/^cutCut(\d+)$/.exec(id);if(m&&cutCurrent){const l=(cutCurrent.lines||[]).find(x=>String(x.line_no)===m[1]);if(l&&l.remaining!=null&&l.programmed>0)mx=l.remaining;}el.value=Math.max(0,Math.min(mx,(parseInt(el.value,10)||0)+d));}
+function cutStep(id,d){const el=$(id);let mx=999;const m=/^cutCut(\d+)$/.exec(id);if(m&&cutCurrent){const l=(cutCurrent.lines||[]).find(x=>String(x.line_no)===m[1]);if(l&&l.remaining!=null&&l.programmed>0)mx=l.programmed;}el.value=Math.max(0,Math.min(mx,(parseInt(el.value,10)||0)+d));}
 function renderCutBatch(keepInputs){
   const b=cutCurrent;if(!b)return;
   const saved={};
@@ -5302,7 +5314,7 @@ async function saveCutting(){
   const operator=($('cutOperator').value||'').trim();
   if(!operator){cutMsg={kind:'err',text:'Enter your name first.'};renderCutBatch(true);$('cutOperator').focus();return;}
   lsSet(LS_CUT_OPERATOR,operator);
-  const entries=[],warn=[];
+  const entries=[],warn=[],over=[];
   for(const l of b.lines){
     const cutEl=$('cutCut'+l.line_no);if(!cutEl)continue;
     const num=id=>{const v=($(id).value||'').trim();return v===''?0:Number(v);};
@@ -5313,7 +5325,9 @@ async function saveCutting(){
     if(!cut&&!dmg&&!off&&!fin&&!(cutOffSel.get(l.line_no)||new Set()).size)continue;
     // Damaged sheets go in the Damaged box, not Sheets cut (user, 2026-11-05).
     // More sheets cut than the schedule has left is refused (was a warning; Jay 2026-11-13) - ruined sheets go under Damaged.
-    if(l.remaining!=null&&l.programmed>0&&cut>l.remaining){cutMsg={kind:'err',text:l.material+': '+(l.remaining?'only '+l.remaining+' more sheet'+(l.remaining===1?'':'s')+' can be cut':'all '+l.programmed+' sheets are already cut')+' ('+(l.cut||0)+' of '+l.programmed+' logged). Put sheets ruined while cutting in the Damaged box - only good sheets go in Full sheets cut.'};renderCutBatch(true);beep('err');return;}
+    // already logged (Jay 2026-12-18): asked below - overwrite the earlier entry or not. Never more than the schedule.
+    if(l.remaining!=null&&l.programmed>0&&cut>l.programmed){cutMsg={kind:'err',text:l.material+': the schedule has only '+l.programmed+' sheet'+(l.programmed===1?'':'s')+'. Put sheets ruined while cutting in the Damaged box - only good sheets go in Full sheets cut.'};renderCutBatch(true);beep('err');return;}
+    if(l.remaining!=null&&l.programmed>0&&cut>l.remaining)over.push({l,cut});
     // Can't mark finished when far short of the programmed sheets (same rule as the server's finishShortfall).
     if(fin&&l.programmed>0){
       const tc=(l.cut||0)+cut,to=(l.offcuts||0)+off,short=l.programmed-tc-to;
@@ -5331,9 +5345,16 @@ async function saveCutting(){
     entries.push({entry_id:uuid(),line_no:l.line_no,sheets_cut:cut,sheets_damaged:dmg,offcuts_used:Math.max(off,offIds.length),line_finished:fin,note:($('cutNote'+l.line_no).value||'').trim(),lot:lot||undefined,offcut_ids:offIds.length?offIds:undefined});
   }
   if(!entries.length){cutMsg={kind:'err',text:'Nothing to save - enter sheets cut, damaged or offcuts, or tick "finished" on a material.'};renderCutBatch(true);return;}
+  if(over.length){
+    beep('err');
+    const txt=over.map(o=>o.l.material+': '+(o.l.cut||0)+' of '+o.l.programmed+' sheets already cut - '+cutLoggedBy(cutRecent.filter(e=>e.line_no===o.l.line_no))+'. You entered '+o.cut+'.').join('\n\n');
+    if(!confirm('THIS CUT SHEET LOG IS ALREADY UPDATED\n'+(over.every(o=>!o.l.remaining)?'Batch '+b.batch+' is already cut.\n':'')+'\n'+txt+'\n\nOverwrite? The sheets logged before for '+(over.length===1?'this material':'these materials')+' are removed and your entry is saved instead. Tap OK only if the earlier entry was wrong.\nCancel = keep the earlier entry, nothing saved.')){
+      cutMsg={kind:'ok',text:'Not saved - the earlier cut sheet log was kept.'};renderCutBatch(true);return;}
+  }
   if(warn.length&&!confirm(warn.join('\n')+'\n\nSave anyway?'))return;
   const payload={operator,batch:b.batch,cut_at:cutAddingPast()?new Date(cutAddDay+'T12:00:00').toISOString():new Date().toISOString(),entries};
   if(cutAddingPast())payload.added_later=true; // a forgotten cut, saved on its day (Jay 2026-12-11)
+  if(over.length)payload.overwrite=true; // the operator said yes to "overwrite?" (Jay 2026-12-18)
   const btn=$('bCutSave');btn.disabled=true;btn.textContent='Saving…';
   const r=await cutPost(payload);
   const total=k=>entries.reduce((s,e)=>s+e[k],0);
